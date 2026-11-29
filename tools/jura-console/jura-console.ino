@@ -40,55 +40,77 @@ static void jura_begin() { jura.begin(JURA_BAUD, SERIAL_8N1, JURA_RX_PIN, JURA_T
 
 // ---------------------------------------------------------------------------
 // Protocol: every character travels as four UART bytes. Each byte is 0xFF with
-// two payload bits at bit 2 and bit 5, least significant pair first.
+// two payload bits at bit 2 and bit 5, least significant pair first. See
+// docs/protocol.md.
 // ---------------------------------------------------------------------------
 
-// Sends cmd + CRLF and reads the reply (without CRLF). Returns false on timeout.
-static bool transact(const String &cmd, String &reply) {
-  while (jura.available())
-    jura.read();  // drop anything stale
+static void encode_char(uint8_t c, uint8_t out[4]) {
+  for (uint8_t i = 0; i < 4; i++) {
+    uint8_t b = 0xFF;
+    if (!(c & (1 << (2 * i))))
+      b &= ~(1 << 2);
+    if (!(c & (1 << (2 * i + 1))))
+      b &= ~(1 << 5);
+    out[i] = b;
+  }
+}
 
-  const String out = cmd + "\r\n";
-  for (unsigned i = 0; i < out.length(); i++) {
-    const uint8_t c = out[i];
-    for (int bit = 0; bit < 8; bit += 2) {
-      uint8_t b = 0xFF;
-      if (!(c & (1 << bit)))
-        b &= ~(1 << 2);
-      if (!(c & (1 << (bit + 1))))
-        b &= ~(1 << 5);
-      jura.write(b);
-    }
+// Collects UART bytes into characters. feed() returns true when a character is done.
+struct Decoder {
+  uint8_t ch = 0;
+  uint8_t pairs = 0;
+  bool feed(uint8_t b, char &out) {
+    ch |= ((b >> 2) & 1) << (2 * pairs);
+    ch |= ((b >> 5) & 1) << (2 * pairs + 1);
+    if (++pairs < 4)
+      return false;
+    out = static_cast<char>(ch);
+    ch = 0;
+    pairs = 0;
+    return true;
+  }
+};
+
+static void send_line(const String &cmd) {
+  const String line = cmd + "\r\n";
+  for (unsigned i = 0; i < line.length(); i++) {
+    uint8_t encoded[4];
+    encode_char(static_cast<uint8_t>(line[i]), encoded);
+    jura.write(encoded, sizeof(encoded));
     delay(CHAR_DELAY_MS);
   }
+}
 
+// Reads one reply line, without CRLF. Returns false on timeout or overlong reply.
+static bool receive_line(String &reply) {
   reply = "";
-  uint8_t ch = 0, bit = 0;
+  Decoder decoder;
   const uint32_t start = millis();
   while (millis() - start < REPLY_TIMEOUT_MS) {
     if (!jura.available()) {
       yield();
       continue;
     }
-    const uint8_t b = jura.read();
-    if (b & (1 << 2))
-      ch |= 1 << bit;
-    if (b & (1 << 5))
-      ch |= 1 << (bit + 1);
-    bit += 2;
-    if (bit < 8)
+    char c;
+    if (!decoder.feed(jura.read(), c))
       continue;
-    reply += (char) ch;
-    ch = 0;
-    bit = 0;
-    if (reply.endsWith("\r\n")) {
-      reply.remove(reply.length() - 2);
+    if (c == '\n' && reply.endsWith("\r")) {
+      reply.remove(reply.length() - 1);
       return true;
     }
-    if (reply.length() > 200)
+    if (reply.length() >= 200)
       return false;
+    reply += c;
   }
   return false;
+}
+
+// Sends a command and waits for its reply.
+static bool transact(const String &cmd, String &reply) {
+  while (jura.available())
+    jura.read();  // drop anything stale
+  send_line(cmd);
+  return receive_line(reply);
 }
 
 // ---------------------------------------------------------------------------

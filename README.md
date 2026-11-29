@@ -142,13 +142,16 @@ local. Add what you find out to [docs/protocol.md](docs/protocol.md).
 
 ## Credits
 
+This project builds on what others found out about the Jura service port. It contains
+none of their code: the component and the console sketch are independent
+implementations of the protocol they described.
+
 - [ryanalden/esphome-jura-component](https://github.com/ryanalden/esphome-jura-component):
-  this project started as a fork of it.
+  this project started as a fork of it. The counter positions in `RT:00` come from it.
 - [Rookie0ne](https://github.com/Rookie0ne) found the F9 `FA:` button codes
   ([issue #4](https://github.com/ryanalden/esphome-jura-component/issues/4)), and they also work on the F90.
-- The service-port encoding is documented by
-  [hn/jura-coffee-machine](https://github.com/hn/jura-coffee-machine) (Hajo Noerenberg) and
-  [Q42/coffeehack](https://github.com/Q42/coffeehack).
+- [hn/jura-coffee-machine](https://github.com/hn/jura-coffee-machine) (Hajo Noerenberg) and
+  [Q42/coffeehack](https://github.com/Q42/coffeehack) documented the service-port encoding.
 
 ## License
 
