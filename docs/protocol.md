@@ -19,7 +19,8 @@ command codes, and nothing here has been tested on them.
   Example: `A` (0x41) is sent as `DF DB DB DF`.
 - Leave about 8 ms between payload characters.
 - Commands are ASCII and end with `\r\n`. Replies use the same encoding and also
-  end with `\r\n`. Replies echo the command prefix in lower case (`RT:` → `rt:`).
+  end with `\r\n`. Reads echo the command prefix in lower case (`RT:00` → `rt:…`);
+  buttons, power and display commands answer `ok:`.
 
 ## Commands
 
@@ -92,6 +93,11 @@ shows garbage, so always send exactly 16 characters, padded with spaces. The tex
 stays until `DR:`. It replaces the machine's own text in the menu as well. These
 menu entries still draw their own text over it: Wasserhärte, 1 Tasse, Dampfportion
 and Automatische Ausschaltzeit. On Bezüge the counter is still shown on the right.
+
+One `DA:` with 16 characters is 21 characters on the wire, about 170 ms at 8 ms per
+character, plus the reply. Scrolling text therefore needs roughly 0.45 s per step,
+including the component's 250 ms pause between commands.
+
 #### Character set
 
 The display only draws codes `0x20`–`0x5F`. Codes `0x00`–`0x1F` and everything from

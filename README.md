@@ -1,7 +1,8 @@
 # ESPHome Jura F90
 
 An [ESPHome](https://esphome.io) external component that controls a **Jura Impressa F90**
-coffee machine through its 7-pin service port (UART) and reads its counters.
+coffee machine through its 7-pin service port (UART): buttons and power, machine status,
+counters, and custom text on the machine's display.
 
 Only the F90 is supported and tested. Other Jura models use other command codes.
 
@@ -16,9 +17,11 @@ Only the F90 is supported and tested. Other Jura models use other command codes.
 - Grounds container fill level (brews since it was emptied, and a percentage)
 - Counters read with `RT:00`: cups (single, double, S/M/L, powder), rinses,
   cleanings, descalings and brews since cleaning
-- Custom text on the display, permanent or for a set time, and the grounds
-  container level after each brew
-- A raw command entity and a "last response" sensor for protocol exploration
+- Custom text on the display: permanent or for a set time, scrolling when longer than
+  16 characters, with umlauts and a bar graph (the example shows the grounds level
+  after each brew)
+- Tools for working out unknown registers: dump, diff and watch them from Home
+  Assistant, with the results in the ESPHome log
 - Non-blocking UART handling, so the ESP does not stall while waiting for the machine
 
 ## Hardware
@@ -35,7 +38,7 @@ If nothing comes back, swap TX and RX.
 
 ```yaml
 external_components:
-  - source: github://f-fritz/esphome-juraf90@main
+  - source: github://f-fritz/esphome-juraf90@v0.1.0  # or @main for the latest
     components: [jura_f90]
 
 uart:
@@ -90,22 +93,39 @@ Counters (*optional*, sensors): **cups_single**, **cups_double**, **cups_small**
 **cups_medium**, **cups_large**, **cups_powder**, **rinses**, **cleanings**,
 **descalings**, **brews_since_cleaning**.
 
-To show text on the display instead of "BITTE WÄHLEN", call
-`id(jura).show_text("Hello");`. It stays until `id(jura).clear_text();`. With a duration,
-`id(jura).show_text("Hello", 10000);` shows the text for 10 s and then brings back the
-permanent text, or the machine's own text if there is none. Text is centred and padded
-to the display's 16 characters (pass `false` as a third argument to left-align it),
-text longer than 16 characters scrolls through the display in a loop, and lower case is shown as upper case because the display has no lower-case
-letters. Umlauts work (Ä, Ö, Ü; ß becomes `SS`), and so do `°`, `*`, `%`, `_` and quotes.
-Characters the display cannot show, such as `/`, `!`, `#` and `&`, appear as `?`; the
-full character table is in [docs/protocol.md](docs/protocol.md#character-set). The example
-`id(jura).show_bar("TRESTER", 3, 8, 10000);` shows a label with a bar graph in the rest
-of the display ("TRESTER ███_____"). The example
-config shows the grounds container level as such a bar for 10 s after each brew, and
-has a "Show grounds level" button that does the same on demand.
+### Display
 
-Commands from `send_command()` run before background polls, and the status is read
-again right after each one.
+`DA:` text replaces the machine's own "BITTE WÄHLEN" and its menu text:
+
+- `id(jura).show_text("Hallo");` shows text until `id(jura).clear_text();`.
+- `id(jura).show_text("Hallo", 10000);` shows it for 10 s, then brings back the
+  permanent text, or the machine's own text if there is none.
+- `id(jura).show_bar("TRESTER", 3, 8, 10000);` shows a label and a bar graph in the
+  rest of the display: `TRESTER ███_____`.
+
+Text is centred (pass `false` as a third argument to `show_text()` to left-align it),
+and text longer than 16 characters scrolls in a loop at `scroll_interval`. The display
+has no lower case, so text is shown in upper case. Umlauts work (`ß` becomes `SS`), and
+so do `°`, `*`, `%`, `_` and quotes. Characters the display cannot show, such as `/`,
+`!`, `#` and `&`, appear as `?`. The full character table is in
+[docs/protocol.md](docs/protocol.md#character-set).
+
+The example config adds a "Display text" box and a "Clear display" button. It shows the
+grounds level as a bar for 10 s after each brew, and on demand with "Show grounds level".
+
+### Working out unknown registers
+
+[example/discovery.yaml](example/discovery.yaml), included by the example config, adds
+entities to pause polling, dump and diff all registers, watch one command and write
+notes, all into the ESPHome log. The same is available from lambdas:
+`set_polling_paused()`, `dump_registers()`, `diff_registers()`, `dump_counters()`,
+`watch()` and `log_note()`. How to use them is described in
+[docs/protocol.md](docs/protocol.md#capturing-data).
+
+### Command order
+
+Commands from `send_command()` run first, then display updates, then register dumps,
+then background polls. The status is read again right after each command.
 
 The commands are listed in [docs/protocol.md](docs/protocol.md).
 
@@ -117,7 +137,8 @@ Enable the pre-commit hook once per clone. It blocks secrets, logs and raw captu
 git config core.hooksPath .githooks
 ```
 
-Keep `secrets.yaml`, `*.log`, `*.csv` and notebooks with captured data local.
+Keep `secrets.yaml`, `*.log`, `*.csv`, `captures/` and notebooks with captured data
+local. Add what you find out to [docs/protocol.md](docs/protocol.md).
 
 ## Credits
 
