@@ -25,9 +25,10 @@ api:
   encryption:
     key: !secret api_encryption_key
 
+# Encrypted OTA, using the same key as the API (needs ESPHome 2026.11 or newer).
 ota:
   - platform: esphome
-    password: !secret ota_password
+    encryption: {}
 
 wifi:
   ssid: !secret wifi_ssid

@@ -29,7 +29,6 @@ jobs:
           wifi_ssid: "ci"
           wifi_password: "ci-password"
           fallback_ap_password: "ci-password"
-          ota_password: "ci"
           EOF
           echo "api_encryption_key: \"$(openssl rand -base64 32)\"" >> example/secrets.yaml
       - run: esphome compile example/jura-f90.yaml
