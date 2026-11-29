@@ -173,19 +173,24 @@ void JuraF90::send_command(const std::string &command) {
 
 void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool centered) {
   // The display does not clear unused positions, so always send all 16. Longer text
-  // is cut off. Non-ASCII
-  // characters (UTF-8 sequences) count as one position and become '?', since the
-  // display's character set beyond ASCII is unknown.
+  // is cut off. Text arrives as UTF-8; characters U+00A0-U+00FF (umlauts, ß, ...) are
+  // sent as one Latin-1 byte, which is assumed to be the display's character set.
+  // Anything else outside ASCII becomes '?'.
   std::string clean;
   for (size_t i = 0; i < text.size(); i++) {
     const auto c = static_cast<unsigned char>(text[i]);
     if (c >= 0x20 && c < 0x7F) {
       clean += static_cast<char>(c);
-    } else if (c >= 0xC0) {
-      clean += '?';  // start of a multi-byte character
     } else if (c < 0x80) {
       clean += ' ';  // control character
-    }  // 0x80-0xBF: continuation byte, already counted
+    } else if ((c == 0xC2 || c == 0xC3) && i + 1 < text.size() &&
+               (static_cast<unsigned char>(text[i + 1]) & 0xC0) == 0x80) {
+      const uint8_t latin1 = ((c & 0x03) << 6) | (static_cast<unsigned char>(text[i + 1]) & 0x3F);
+      clean += latin1 >= 0xA0 ? static_cast<char>(latin1) : '?';
+      i++;
+    } else if (c >= 0xC0) {
+      clean += '?';  // start of another multi-byte character
+    }  // 0x80-0xBF: continuation byte of a character already replaced
   }
 
   // Trim, cut to the display width, then centre.
@@ -208,6 +213,18 @@ void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool cent
     else
       this->send_command("DA:" + this->permanent_text_);
   });
+}
+
+void JuraF90::show_charset(uint8_t first) {
+  // Control characters could break the command framing (\r\n), so start at 0x20.
+  if (first < 0x20)
+    first = 0x20;
+  std::string chars;
+  for (unsigned c = first; c < first + DISPLAY_WIDTH && c <= 0xFF; c++)
+    chars += static_cast<char>(c);
+  chars.resize(DISPLAY_WIDTH, ' ');
+  ESP_LOGI(TAG, "Showing characters 0x%02X-0x%02X", first, (unsigned) std::min(first + 15, 0xFF));
+  this->send_command("DA:" + chars);
 }
 
 void JuraF90::clear_text() {
