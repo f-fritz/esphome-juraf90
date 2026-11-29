@@ -17,6 +17,11 @@ static const char *const TAG = "jura_f90";
 static const uint32_t CHAR_DELAY_MS = 8;
 // Pause between two commands. Tested on hardware; shorter gaps were not tried.
 static const uint32_t COMMAND_GAP_MS = 250;
+// Register dumps run back to back; the capture sketch worked with even shorter gaps.
+static const uint32_t DISCOVERY_GAP_MS = 20;
+static const uint32_t WATCH_INTERVAL_MS = 500;
+static const uint8_t RR_REGISTERS = 128;  // RR:00 .. RR:FE in steps of 2
+static const uint8_t RT_PAGES = 11;       // RT:00 .. RT:A0 in steps of 0x10
 static const uint32_t RESPONSE_TIMEOUT_MS = 2000;
 static const size_t MAX_RESPONSE_LENGTH = 200;
 static const size_t MAX_QUEUE_LENGTH = 16;
@@ -179,6 +184,8 @@ void JuraF90::poll_status_() {
 
 // Several sensors share one register, and a silent machine must not pile up polls.
 void JuraF90::queue_poll_(const std::string &command) {
+  if (this->polling_paused_)
+    return;
   if (std::find(this->poll_queue_.begin(), this->poll_queue_.end(), command) != this->poll_queue_.end())
     return;
   if (this->poll_queue_.size() >= MAX_QUEUE_LENGTH)
@@ -410,13 +417,28 @@ void JuraF90::clear_text() {
   this->queue_display_("DR:");
 }
 
+// User commands first, then the display, then register discovery, then background polls.
+JuraF90::Source JuraF90::next_source_() const {
+  if (!this->queue_.empty())
+    return Source::SRC_USER;
+  if (!this->display_command_.empty())
+    return Source::SRC_DISPLAY;
+  if (this->dump_kind_ != DumpKind::DUMP_NONE || (this->watch_due_ && !this->watch_command_.empty()))
+    return Source::SRC_DISCOVERY;
+  if (!this->poll_queue_.empty())
+    return Source::SRC_POLL;
+  return Source::SRC_NONE;
+}
+
 void JuraF90::loop() {
   switch (this->state_) {
-    case State::IDLE:
-      if ((!this->queue_.empty() || !this->display_command_.empty() || !this->poll_queue_.empty()) &&
-          millis() - this->last_finished_ms_ >= COMMAND_GAP_MS)
-        this->start_next_command_();
+    case State::IDLE: {
+      const Source next = this->next_source_();
+      const uint32_t gap = next == Source::SRC_DISCOVERY ? DISCOVERY_GAP_MS : COMMAND_GAP_MS;
+      if (next != Source::SRC_NONE && millis() - this->last_finished_ms_ >= gap)
+        this->start_next_command_(next);
       break;
+    }
     case State::SENDING:
       this->send_next_char_();
       break;
@@ -426,17 +448,24 @@ void JuraF90::loop() {
   }
 }
 
-void JuraF90::start_next_command_() {
-  // User commands first, then the display, then background polls.
-  this->current_is_user_ = !this->queue_.empty();
-  this->current_is_display_ = !this->current_is_user_ && !this->display_command_.empty();
-  if (this->current_is_display_) {
-    this->current_command_ = this->display_command_;
-    this->display_command_.clear();
-  } else {
-    auto &queue = this->current_is_user_ ? this->queue_ : this->poll_queue_;
-    this->current_command_ = queue.front();
-    queue.pop_front();
+void JuraF90::start_next_command_(Source source) {
+  this->current_source_ = source;
+  switch (source) {
+    case Source::SRC_USER:
+      this->current_command_ = this->queue_.front();
+      this->queue_.pop_front();
+      break;
+    case Source::SRC_DISPLAY:
+      this->current_command_ = this->display_command_;
+      this->display_command_.clear();
+      break;
+    case Source::SRC_DISCOVERY:
+      this->current_command_ = this->discovery_command_();
+      break;
+    default:
+      this->current_command_ = this->poll_queue_.front();
+      this->poll_queue_.pop_front();
+      break;
   }
   this->command_start_ms_ = millis();
 
@@ -498,6 +527,8 @@ void JuraF90::read_response_() {
     }
     if (len > MAX_RESPONSE_LENGTH) {
       ESP_LOGW(TAG, "Response to '%s' too long, discarding", printable(this->current_command_).c_str());
+      if (this->current_source_ == Source::SRC_DISCOVERY)
+        this->handle_discovery_(this->current_command_, "", false);
       this->finish_command_();
       return;
     }
@@ -505,29 +536,32 @@ void JuraF90::read_response_() {
 
   if (millis() - this->wait_start_ms_ > RESPONSE_TIMEOUT_MS) {
     ESP_LOGW(TAG, "No response to '%s'", printable(this->current_command_).c_str());
-    if (this->current_is_user_ && this->last_response_sensor_ != nullptr)
+    if (this->current_source_ == Source::SRC_USER && this->last_response_sensor_ != nullptr)
       this->last_response_sensor_->publish_state(printable(this->current_command_) + " -> (no response)");
+    if (this->current_source_ == Source::SRC_DISCOVERY)
+      this->handle_discovery_(this->current_command_, "", false);
     this->finish_command_();
   }
 }
 
 void JuraF90::finish_command_() {
   // A button press usually changes the machine state: read it back soon.
-  if (this->current_is_user_)
+  if (this->current_source_ == Source::SRC_USER)
     this->poll_status_();
-  if (this->current_is_display_ && this->scrolling_) {
+  if (this->current_source_ == Source::SRC_DISPLAY && this->scrolling_) {
     this->scroll_frame_ms_total_ += millis() - this->command_start_ms_ + COMMAND_GAP_MS;
     this->scroll_frames_++;
   }
   this->current_command_.clear();
-  this->current_is_user_ = false;
-  this->current_is_display_ = false;
+  this->current_source_ = Source::SRC_NONE;
   this->last_finished_ms_ = millis();
   this->state_ = State::IDLE;
 }
 
 void JuraF90::handle_response_(const std::string &command, const std::string &response) {
-  if (this->current_is_user_) {
+  if (this->current_source_ == Source::SRC_DISCOVERY)
+    this->handle_discovery_(command, response, true);
+  if (this->current_source_ == Source::SRC_USER) {
     ESP_LOGD(TAG, "'%s' -> '%s'", printable(command).c_str(), printable(response).c_str());
     if (this->last_response_sensor_ != nullptr)
       this->last_response_sensor_->publish_state(printable(command) + " -> " + printable(response));
@@ -606,6 +640,137 @@ void JuraF90::parse_register_(const std::string &command, const std::string &res
       this->strength_sensor_->publish_state(strength);
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Register discovery. Results go to the log, in the same format as the
+// tools/jura-console sketch, so a session can be saved with `esphome logs`.
+// ---------------------------------------------------------------------------
+
+void JuraF90::set_polling_paused(bool paused) {
+  this->polling_paused_ = paused;
+  if (paused)
+    this->poll_queue_.clear();
+  ESP_LOGI(TAG, "## polling %s", paused ? "paused" : "resumed");
+}
+
+void JuraF90::log_note(const std::string &note) {
+  if (!note.empty())
+    ESP_LOGI(TAG, "# %s", printable(note).c_str());
+}
+
+void JuraF90::dump_registers() { this->start_dump_(DumpKind::DUMP_RR); }
+void JuraF90::dump_counters() { this->start_dump_(DumpKind::DUMP_RT); }
+
+void JuraF90::diff_registers() {
+  if (!this->rr_baseline_) {
+    ESP_LOGI(TAG, "## no earlier dump, reading one first; run diff again after the change");
+    this->start_dump_(DumpKind::DUMP_RR);
+    return;
+  }
+  this->start_dump_(DumpKind::DUMP_RR_DIFF);
+}
+
+void JuraF90::start_dump_(DumpKind kind) {
+  if (this->dump_kind_ != DumpKind::DUMP_NONE) {
+    ESP_LOGW(TAG, "## a dump is already running");
+    return;
+  }
+  this->dump_kind_ = kind;
+  this->dump_index_ = 0;
+  this->dump_changes_ = 0;
+  this->dump_failed_ = 0;
+  ESP_LOGI(TAG, "## %s", kind == DumpKind::DUMP_RT       ? "dump RT:00-RT:A0"
+                         : kind == DumpKind::DUMP_RR_DIFF ? "diff RR:00-RR:FE"
+                                                     : "dump RR:00-RR:FE");
+}
+
+void JuraF90::watch(const std::string &command) {
+  std::string cmd = command;
+  for (auto &c : cmd)
+    c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  const size_t first = cmd.find_first_not_of(' ');
+  cmd = first == std::string::npos ? "" : cmd.substr(first, cmd.find_last_not_of(' ') - first + 1);
+
+  this->cancel_interval("watch");
+  this->watch_due_ = false;
+  this->watch_has_last_ = false;
+  this->watch_command_ = cmd;
+  if (cmd.empty()) {
+    ESP_LOGI(TAG, "## watch stopped");
+    return;
+  }
+  ESP_LOGI(TAG, "## watching %s", printable(cmd).c_str());
+  this->watch_due_ = true;
+  this->set_interval("watch", WATCH_INTERVAL_MS, [this]() { this->watch_due_ = true; });
+}
+
+std::string JuraF90::discovery_command_() {
+  this->current_is_watch_ = this->dump_kind_ == DumpKind::DUMP_NONE;
+  char cmd[8];
+  switch (this->dump_kind_) {
+    case DumpKind::DUMP_RR:
+    case DumpKind::DUMP_RR_DIFF:
+      snprintf(cmd, sizeof(cmd), "RR:%02X", this->dump_index_ * 2);
+      return cmd;
+    case DumpKind::DUMP_RT:
+      snprintf(cmd, sizeof(cmd), "RT:%02X", this->dump_index_ * 0x10);
+      return cmd;
+    default:
+      this->watch_due_ = false;
+      return this->watch_command_;
+  }
+}
+
+void JuraF90::handle_discovery_(const std::string &command, const std::string &response, bool ok) {
+  const std::string shown = ok ? printable(response) : "(no reply)";
+
+  if (this->current_is_watch_) {
+    if (!this->watch_has_last_ || shown != this->watch_last_)
+      ESP_LOGI(TAG, "%s -> %s", printable(command).c_str(), shown.c_str());
+    this->watch_last_ = shown;
+    this->watch_has_last_ = true;
+    return;
+  }
+
+  if (!ok)
+    this->dump_failed_++;
+  if (this->dump_kind_ == DumpKind::DUMP_RT) {
+    ESP_LOGI(TAG, "%s -> %s", command.c_str(), shown.c_str());
+  } else {
+    const uint8_t i = this->dump_index_;
+    unsigned long value = 0;
+    const bool valid = ok && echo_matches(command, response) && parse_hex(response, 3, 4, value);
+    if (this->dump_kind_ == DumpKind::DUMP_RR) {
+      ESP_LOGI(TAG, "%s -> %s", command.c_str(), shown.c_str());
+    } else if (valid && this->rr_valid_[i] && value != this->rr_values_[i]) {
+      this->dump_changes_++;
+      const uint16_t flipped = value ^ this->rr_values_[i];
+      std::string bits;
+      for (int b = 15; b >= 0; b--) {
+        if (flipped & (1 << b))
+          bits += " " + std::to_string(b) + ((value & (1 << b)) ? "+" : "-");
+      }
+      ESP_LOGI(TAG, "%s  %04X -> %04X  bits%s", command.c_str(), this->rr_values_[i], (unsigned) value, bits.c_str());
+    }
+    if (valid) {
+      this->rr_values_[i] = static_cast<uint16_t>(value);
+      this->rr_valid_[i] = true;
+    }
+  }
+
+  this->dump_index_++;
+  const uint8_t total = this->dump_kind_ == DumpKind::DUMP_RT ? RT_PAGES : RR_REGISTERS;
+  if (this->dump_index_ < total)
+    return;
+  if (this->dump_kind_ == DumpKind::DUMP_RR_DIFF)
+    ESP_LOGI(TAG, "## %u registers changed", (unsigned) this->dump_changes_);
+  if (this->dump_failed_ > 0)
+    ESP_LOGW(TAG, "## %u commands got no reply", (unsigned) this->dump_failed_);
+  ESP_LOGI(TAG, "## done");
+  if (this->dump_kind_ != DumpKind::DUMP_RT)
+    this->rr_baseline_ = true;
+  this->dump_kind_ = DumpKind::DUMP_NONE;
 }
 
 }  // namespace jura_f90

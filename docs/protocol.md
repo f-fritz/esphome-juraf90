@@ -172,14 +172,39 @@ the current brewing step.
 
 ## Capturing data
 
-For a single command, use the `Raw command` text entity of the example config and
-watch `Last response` or the ESPHome logs.
+Most mappings in this file were found the same way: read all registers, change one
+thing on the machine, read them again and compare. There are two ways to do that.
 
-For more than that, use the [Jura console](../tools/jura-console/README.md) sketch
-on a spare ESP. It sends commands typed into a serial terminal, dumps all `RR:` and
-`RT:` registers, shows which bits changed since the last dump, and puts your notes
-into the same log. Most mappings in this file were found that way: dump, change one
-thing on the machine, diff.
+**With the ESPHome device in the machine:** the example config includes
+[`example/discovery.yaml`](../example/discovery.yaml), which adds these entities
+(under the device's configuration section in Home Assistant):
+
+| Entity           | What it does                                                    |
+|------------------|-----------------------------------------------------------------|
+| Pause polling    | Stops the background status and counter reads                   |
+| Dump registers   | Reads `RR:00`–`RR:FE` (about 15 s)                              |
+| Diff registers   | Reads them again and logs only what changed, with the bits      |
+| Dump counters    | Reads `RT:00`–`RT:A0`                                           |
+| Watch command    | Repeats a command every 0.5 s and logs each change; empty stops |
+| Log note         | Writes `# your note` into the log                               |
+| Raw command      | Sends one command; the answer shows in `Last response`          |
+
+Everything is written to the ESPHome log. Save a session with
+`esphome logs jura-f90.yaml | tee captures/tray.log`, or copy it from the ESPHome
+dashboard. A diff looks like this:
+
+```text
+[I][jura_f90]: # tray in place
+[I][jura_f90]: ## diff RR:00-RR:FE
+[I][jura_f90]: RR:0E  0000 -> 0400  bits 10+
+[I][jura_f90]: ## 1 registers changed
+```
+
+`10+` means bit 10 was set, `10-` that it was cleared.
+
+**With a spare ESP on a serial terminal:** the [Jura console](../tools/jura-console/README.md)
+sketch offers the same commands typed into a terminal on your computer, without
+ESPHome or Wi-Fi.
 
 Keep raw captures on your machine. The repo's `.gitignore`
 and pre-commit hook stop `*.log`, `*.csv` and notebooks from being committed.

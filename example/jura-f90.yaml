@@ -39,6 +39,11 @@ wifi:
 
 captive_portal:
 
+# Tools for working out what the machine's registers mean (raw commands, register
+# dumps and diffs, display character test). Remove this to leave them out.
+packages:
+  discovery: !include discovery.yaml
+
 uart:
   id: uart_bus
   tx_pin: D1
@@ -136,9 +141,6 @@ script:
           else
             id(jura).show_bar("TRESTER", level, capacity, 10000);
 
-# Display character test: page 2 shows codes 0x20-0x2F on the display, page 5
-# shows 0x50-0x5F, and so on. Only these four pages hold characters (see
-# docs/protocol.md). Use "Clear display" afterwards.
 number:
   # Scroll speed to try out. The log reports after each pass how many steps had to be
   # skipped because the machine could not be updated that fast.
@@ -154,16 +156,6 @@ number:
     step: 50
     set_action:
       - lambda: id(jura).set_scroll_interval((uint32_t) x);
-  - platform: template
-    name: "Display charset page"
-    icon: "mdi:format-letter-case"
-    entity_category: config
-    optimistic: true
-    min_value: 2
-    max_value: 5
-    step: 1
-    set_action:
-      - lambda: id(jura).show_charset((uint8_t) x * 16);
 
 switch:
   - platform: template
@@ -256,18 +248,7 @@ button:
           id: display_text
           value: ""
 
-# Send any command (for example "IC:" or "RR:00") and read the answer in "Last response".
 text:
-  - platform: template
-    name: "Raw command"
-    icon: "mdi:console"
-    entity_category: config
-    mode: text
-    optimistic: true
-    max_length: 32
-    set_action:
-      - lambda: id(jura).send_command(x);
-
   # Replaces "BITTE WÄHLEN" until "Clear display" is pressed or the text is emptied.
   # Timed messages (like the grounds level) show briefly and then bring it back.
   # For a text that disappears on its own, use show_text(x, 30000).

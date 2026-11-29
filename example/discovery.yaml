@@ -1,0 +1,91 @@
+# Tools for working out what the machine's registers mean.
+#
+# Everything here writes to the ESPHome log. To keep a session, save the log:
+#   esphome logs jura-f90.yaml | tee captures/tray.log
+# captures/ and *.log are git-ignored. Write a "Log note" before and after each
+# thing you do on the machine, so the log explains itself.
+#
+# Typical use: switch on "Pause polling", press "Dump registers", change one thing
+# on the machine (remove the drip tray, say), press "Diff registers". The log lists
+# each register that changed and which bits flipped:
+#   RR:0E  0000 -> 0400  bits 10+
+
+switch:
+  # Stops the background status and counter reads, so they don't mix into the log.
+  - platform: template
+    name: "Pause polling"
+    icon: "mdi:pause-circle-outline"
+    entity_category: config
+    optimistic: true
+    turn_on_action:
+      - lambda: id(jura).set_polling_paused(true);
+    turn_off_action:
+      - lambda: id(jura).set_polling_paused(false);
+
+button:
+  - platform: template
+    name: "Dump registers"
+    icon: "mdi:database-export-outline"
+    entity_category: config
+    on_press:
+      - lambda: id(jura).dump_registers();  # RR:00-RR:FE, about 15 s
+  - platform: template
+    name: "Diff registers"
+    icon: "mdi:compare-horizontal"
+    entity_category: config
+    on_press:
+      - lambda: id(jura).diff_registers();  # only what changed since the last dump
+  - platform: template
+    name: "Dump counters"
+    icon: "mdi:counter"
+    entity_category: config
+    on_press:
+      - lambda: id(jura).dump_counters();   # RT:00-RT:A0
+
+text:
+  # Any command, e.g. "IC:" or "RR:30". The answer shows in "Last response".
+  - platform: template
+    name: "Raw command"
+    icon: "mdi:console"
+    entity_category: config
+    mode: text
+    optimistic: true
+    max_length: 32
+    set_action:
+      - lambda: id(jura).send_command(x);
+  # Repeats a command every 0.5 s and logs each change, e.g. "RR:30" while the
+  # machine heats up. Empty stops.
+  - platform: template
+    name: "Watch command"
+    icon: "mdi:eye-outline"
+    entity_category: config
+    mode: text
+    optimistic: true
+    max_length: 16
+    set_action:
+      - lambda: id(jura).watch(x);
+  # Written into the log as "# ...".
+  - platform: template
+    name: "Log note"
+    icon: "mdi:note-edit-outline"
+    entity_category: config
+    mode: text
+    optimistic: true
+    max_length: 255
+    set_action:
+      - lambda: id(jura).log_note(x);
+
+number:
+  # Display character test: page 2 shows codes 0x20-0x2F on the display, page 5
+  # shows 0x50-0x5F, and so on. Only these four pages hold characters (see
+  # docs/protocol.md). Use "Clear display" afterwards.
+  - platform: template
+    name: "Display charset page"
+    icon: "mdi:format-letter-case"
+    entity_category: config
+    optimistic: true
+    min_value: 2
+    max_value: 5
+    step: 1
+    set_action:
+      - lambda: id(jura).show_charset((uint8_t) x * 16);

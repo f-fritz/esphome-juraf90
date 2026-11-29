@@ -90,15 +90,36 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// Time between two scroll steps of text longer than 16 characters.
   void set_scroll_interval(uint32_t ms);
 
+  // Register discovery. Results are written to the log.
+  /// Stop (or resume) background polling of status and counters.
+  void set_polling_paused(bool paused);
+  /// Read RR:00-RR:FE and log every reply.
+  void dump_registers();
+  /// Read RR:00-RR:FE and log only registers that changed since the last dump or diff.
+  void diff_registers();
+  /// Read RT:00-RT:A0 and log every reply.
+  void dump_counters();
+  /// Repeat a command every 0.5 s and log each change. An empty command stops.
+  void watch(const std::string &command);
+  /// Write a note ("# ...") into the log.
+  void log_note(const std::string &note);
+
  protected:
   enum class State : uint8_t { IDLE, SENDING, WAITING };
+  enum class Source : uint8_t { SRC_NONE, SRC_USER, SRC_DISPLAY, SRC_DISCOVERY, SRC_POLL };
+  enum class DumpKind : uint8_t { DUMP_NONE, DUMP_RR, DUMP_RR_DIFF, DUMP_RT };
+
+  Source next_source_() const;
+  void start_dump_(DumpKind kind);
+  std::string discovery_command_();
+  void handle_discovery_(const std::string &command, const std::string &response, bool ok);
 
   void poll_counters_();
   void poll_status_();
   void queue_poll_(const std::string &command);
   bool needs_counters_() const;
 
-  void start_next_command_();
+  void start_next_command_(Source source);
   void send_next_char_();
   void read_response_();
   void finish_command_();
@@ -141,11 +162,25 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   std::deque<std::string> queue_;
   std::deque<std::string> poll_queue_;
   std::string display_command_;  // newest display update, sent between the two
+
+  // Register discovery
+  bool polling_paused_{false};
+  DumpKind dump_kind_{DumpKind::DUMP_NONE};
+  uint8_t dump_index_{0};
+  uint16_t dump_changes_{0};
+  uint16_t dump_failed_{0};
+  std::array<uint16_t, 128> rr_values_{};
+  std::array<bool, 128> rr_valid_{};
+  bool rr_baseline_{false};
+  std::string watch_command_;
+  std::string watch_last_;
+  bool watch_has_last_{false};
+  bool watch_due_{false};
+  bool current_is_watch_{false};  // the discovery command in flight is a watch, not a dump
   State state_{State::IDLE};
 
   std::string current_command_;
-  bool current_is_user_{false};
-  bool current_is_display_{false};
+  Source current_source_{Source::SRC_NONE};
   uint32_t command_start_ms_{0};
   std::string tx_buffer_;
   size_t tx_index_{0};

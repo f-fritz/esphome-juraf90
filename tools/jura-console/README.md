@@ -8,6 +8,10 @@ for example which bit changes when the drip tray is removed.
 It does not replace the ESPHome component. Flash it to a spare ESP, or temporarily
 to the one in the machine.
 
+The ESPHome component can do the same from the device already in the machine:
+see the discovery entities in [docs/protocol.md](../../docs/protocol.md#capturing-data).
+This sketch is handy when ESPHome isn't set up yet, or to rule ESPHome out.
+
 ## What you need
 
 - An ESP8266 board (NodeMCU, Wemos D1 mini) or an ESP32 board, with a USB cable
