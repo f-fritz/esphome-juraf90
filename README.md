@@ -93,7 +93,7 @@ permanent text, or the machine's own text if there is none. Text is centred and 
 to the display's 16 characters (pass `false` as a third argument to left-align it),
 longer text is cut off, and lower case is shown as upper case because the display has no lower-case
 letters. Umlauts work (Ä, Ö, Ü; ß becomes `SS`). Characters the display cannot show,
-including `"`, `#` and `$`, appear as `?`. The example
+including `#`, `$` and `%`, appear as `?`. The example
 config shows the grounds container level ("TRESTER 3/8") for 10 s after each brew, and
 has a "Show grounds level" button that does the same on demand.
 

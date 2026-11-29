@@ -98,9 +98,9 @@ must be upper case. It is ASCII except for three codes, which hold the umlauts:
 
 | Code   | ASCII | F90 display |
 |--------|-------|-------------|
-| `0x22` | `"`   | `Ä`         |
-| `0x23` | `#`   | `Ö`         |
-| `0x24` | `$`   | `Ü`         |
+| `0x23` | `#`   | `Ä`         |
+| `0x24` | `$`   | `Ö`         |
+| `0x25` | `%`   | `Ü`         |
 
 No code for `ß` was found.
 

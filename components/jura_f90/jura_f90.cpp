@@ -193,14 +193,14 @@ void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool cent
   // The display does not clear unused positions, so always send all 16. Longer text
   // is cut off. The display only has characters 0x20-0x5F (no lower case) and garbles
   // the rest, so lower case is sent as upper case. It shows Ä Ö Ü where ASCII has
-  // " # $ (0x22-0x24), so umlauts are sent as those codes and " # $ themselves, like
+  // # $ % (0x23-0x25), so umlauts are sent as those codes and # $ % themselves, like
   // other characters it cannot show, become '?'. ß has no known code and becomes "SS".
   std::string clean;
   for (size_t i = 0; i < text.size(); i++) {
     const auto c = static_cast<unsigned char>(text[i]);
     if (c >= 'a' && c <= 'z') {
       clean += static_cast<char>(c - 'a' + 'A');
-    } else if (c == '"' || c == '#' || c == '$') {
+    } else if (c == '#' || c == '$' || c == '%') {
       clean += '?';  // these codes are the umlauts on this display
     } else if (c >= 0x20 && c < 0x60) {
       clean += static_cast<char>(c);
@@ -211,9 +211,9 @@ void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool cent
     } else if (c == 0xC3 && i + 1 < text.size()) {
       // Latin-1 supplement: U+00C0-U+00FF
       switch (static_cast<unsigned char>(text[i + 1])) {
-        case 0x84: case 0xA4: clean += '\x22'; break;  // Ä ä
-        case 0x96: case 0xB6: clean += '\x23'; break;  // Ö ö
-        case 0x9C: case 0xBC: clean += '\x24'; break;  // Ü ü
+        case 0x84: case 0xA4: clean += '\x23'; break;  // Ä ä
+        case 0x96: case 0xB6: clean += '\x24'; break;  // Ö ö
+        case 0x9C: case 0xBC: clean += '\x25'; break;  // Ü ü
         case 0x9F: clean += "SS"; break;              // ß
         default: clean += '?'; break;
       }
