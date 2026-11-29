@@ -134,8 +134,9 @@ script:
           else
             id(jura).show_text(str_sprintf("TRESTER %d/%d", (int) level, capacity), 10000);
 
-# Display character test: page 5 shows codes 0x50-0x5F on the display, page 7
-# shows 0x70-0x7F, and so on. Codes 0x00, CR and LF are shown as a space.
+# Display character test: page 1 shows codes 0x10-0x1F on the display, page 5
+# shows 0x50-0x5F, and so on. Codes 0x00, CR and LF are shown as a space.
+# Codes from 0x60 (page 6) garble the display.
 # Use "Clear display" afterwards.
 number:
   - platform: template
@@ -144,7 +145,7 @@ number:
     entity_category: config
     optimistic: true
     min_value: 0
-    max_value: 7
+    max_value: 5
     step: 1
     set_action:
       - lambda: id(jura).show_charset((uint8_t) x * 16);

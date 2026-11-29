@@ -191,14 +191,19 @@ void JuraF90::send_command(const std::string &command) {
 
 void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool centered) {
   // The display does not clear unused positions, so always send all 16. Longer text
-  // is cut off. The machine garbles the display on bytes >= 0x80, so every non-ASCII
-  // character (a UTF-8 sequence) takes one position and becomes '?'. How the display
-  // encodes umlauts is not known yet; see show_charset().
+  // is cut off. The display only has characters 0x00-0x5F (no lower case) and garbles
+  // the rest, so lower case is sent as upper case and other characters above 0x5F
+  // become '?'. Every non-ASCII character (a UTF-8 sequence) takes one position and
+  // also becomes '?'; how the display encodes umlauts is not known yet.
   std::string clean;
   for (size_t i = 0; i < text.size(); i++) {
     const auto c = static_cast<unsigned char>(text[i]);
-    if (c >= 0x20 && c < 0x7F) {
+    if (c >= 'a' && c <= 'z') {
+      clean += static_cast<char>(c - 'a' + 'A');
+    } else if (c >= 0x20 && c < 0x60) {
       clean += static_cast<char>(c);
+    } else if (c >= 0x60 && c < 0x80) {
+      clean += '?';  // ` { | } ~ DEL: not on the display
     } else if (c >= 0xC0) {
       clean += '?';  // start of a multi-byte character
     } else if (c < 0x80) {
@@ -229,9 +234,9 @@ void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool cent
 }
 
 void JuraF90::show_charset(uint8_t first) {
-  // Bytes >= 0x80 garble the display, so only 0x00-0x7F can be tested.
-  if (first > 0x70)
-    first = 0x70;
+  // Bytes >= 0x60 garble the display, so only 0x00-0x5F can be tested.
+  if (first > 0x50)
+    first = 0x50;
   std::string chars;
   for (unsigned c = first; c < first + DISPLAY_WIDTH; c++) {
     // 0x00 and CR/LF would break the command framing.

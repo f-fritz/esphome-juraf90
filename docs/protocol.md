@@ -92,7 +92,10 @@ shows garbage, so always send exactly 16 characters, padded with spaces. The tex
 stays until `DR:`. It replaces the machine's own text in the menu as well. These
 menu entries still draw their own text over it: Wasserhärte, 1 Tasse, Dampfportion
 and Automatische Ausschaltzeit. On Bezüge the counter is still shown on the right.
-Characters beyond ASCII (umlauts) are untested.
+The display only draws character codes `0x20`–`0x5F` (digits, upper case and
+symbols) as ASCII. From `0x60` (lower case and up) the whole display shows garbage,
+so text must be upper case. Where the umlauts the machine uses itself are
+("BITTE WÄHLEN") is not known yet; `0x00`–`0x1F` are the remaining candidates.
 
 ### Input status (`IC:`)
 
