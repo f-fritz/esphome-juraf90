@@ -194,35 +194,73 @@ void JuraF90::send_command(const std::string &command) {
   this->queue_.push_back(command);
 }
 
-// Converts UTF-8 text to the display's character set and trims it. The display only
-// has characters 0x20-0x5F (no lower case) and garbles the rest, so lower case is sent
-// as upper case. It shows Ä Ö Ü where ASCII has # $ % (0x23-0x25), so umlauts are sent
-// as those codes and # $ % themselves, like other characters it cannot show, become
-// '?'. ß has no known code and becomes "SS".
+// Display codes 0x20-0x5F: digits, A-Z and : ; < = > ? @ are ASCII, the rest of
+// 0x20-0x2F differs (see docs/protocol.md), 0x5B-0x5F are bar-graph pieces. Other
+// codes garble the display.
+static const char CODE_UNDERSCORE = 0x21;
+static const char CODE_BLOCK = 0x22;     // filled box
+static const char CODE_AE = 0x23;        // Ä
+static const char CODE_OE = 0x24;        // Ö
+static const char CODE_UE = 0x25;        // Ü
+static const char CODE_ASTERISK = 0x26;
+static const char CODE_DOT_HIGH = 0x27;  // small raised square
+static const char CODE_QUOTE_OPEN = 0x28;   // raised (
+static const char CODE_QUOTE_CLOSE = 0x29;  // raised )
+static const char CODE_DEGREE = 0x2A;
+static const char CODE_PERCENT = 0x2F;
+
+// Maps one ASCII character to its display code, or '?' if the display has none.
+static char ascii_to_display(char c) {
+  if (c >= 'a' && c <= 'z')
+    return static_cast<char>(c - 'a' + 'A');  // no lower case on the display
+  if ((c >= '0' && c <= '@') || (c >= 'A' && c <= 'Z') || c == ' ' || c == '+' || c == ',' || c == '-' || c == '.')
+    return c;
+  switch (c) {
+    case '_': return CODE_UNDERSCORE;
+    case '*': return CODE_ASTERISK;
+    case '%': return CODE_PERCENT;
+    case '(': case '`': return CODE_QUOTE_OPEN;
+    case ')': case '\'': case '"': return CODE_QUOTE_CLOSE;
+    default: return '?';  // ! # $ & / [ \ ] ^ { | } ~ and control characters
+  }
+}
+
+// Converts UTF-8 text to display codes and trims it. Umlauts map to upper case
+// (the display has no lower case) and ß to "SS"; a few symbols have their own codes.
+// Anything else becomes '?'.
 static std::string to_display_charset(const std::string &text) {
   std::string clean;
   for (size_t i = 0; i < text.size(); i++) {
     const auto c = static_cast<unsigned char>(text[i]);
-    if (c >= 'a' && c <= 'z') {
-      clean += static_cast<char>(c - 'a' + 'A');
-    } else if (c == '#' || c == '$' || c == '%') {
-      clean += '?';  // these codes are the umlauts on this display
-    } else if (c >= 0x20 && c < 0x60) {
-      clean += static_cast<char>(c);
-    } else if (c < 0x20) {
+    const auto next = [&](size_t n) -> unsigned char {
+      return i + n < text.size() ? static_cast<unsigned char>(text[i + n]) : 0;
+    };
+    if (c < 0x20) {
       clean += ' ';  // control character
     } else if (c < 0x80) {
-      clean += '?';  // ` { | } ~ DEL: not on the display
-    } else if (c == 0xC3 && i + 1 < text.size()) {
-      // Latin-1 supplement: U+00C0-U+00FF
-      switch (static_cast<unsigned char>(text[i + 1])) {
-        case 0x84: case 0xA4: clean += '\x23'; break;  // Ä ä
-        case 0x96: case 0xB6: clean += '\x24'; break;  // Ö ö
-        case 0x9C: case 0xBC: clean += '\x25'; break;  // Ü ü
-        case 0x9F: clean += "SS"; break;              // ß
+      clean += ascii_to_display(static_cast<char>(c));
+    } else if (c == 0xC2 || c == 0xC3) {
+      // U+0080-U+00FF
+      const uint8_t latin1 = ((c & 0x03) << 6) | (next(1) & 0x3F);
+      switch (latin1) {
+        case 0xC4: case 0xE4: clean += CODE_AE; break;  // Ä ä
+        case 0xD6: case 0xF6: clean += CODE_OE; break;  // Ö ö
+        case 0xDC: case 0xFC: clean += CODE_UE; break;  // Ü ü
+        case 0xDF: clean += "SS"; break;                // ß
+        case 0xB0: clean += CODE_DEGREE; break;         // °
+        case 0xB7: clean += CODE_DOT_HIGH; break;       // ·
         default: clean += '?'; break;
       }
       i++;
+    } else if (c == 0xE2 && next(1) == 0x80 && (next(2) == 0x98 || next(2) == 0x9C || next(2) == 0x9A || next(2) == 0x9E)) {
+      clean += CODE_QUOTE_OPEN;  // ‘ “ ‚ „
+      i += 2;
+    } else if (c == 0xE2 && next(1) == 0x80 && (next(2) == 0x99 || next(2) == 0x9D)) {
+      clean += CODE_QUOTE_CLOSE;  // ’ ”
+      i += 2;
+    } else if (c == 0xE2 && next(1) == 0x96 && next(2) == 0x88) {
+      clean += CODE_BLOCK;  // █
+      i += 2;
     } else if (c >= 0xC0) {
       clean += '?';  // start of another multi-byte character
     }  // 0x80-0xBF: continuation byte, already counted

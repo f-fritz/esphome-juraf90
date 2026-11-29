@@ -96,9 +96,10 @@ To show text on the display instead of "BITTE WÄHLEN", call
 permanent text, or the machine's own text if there is none. Text is centred and padded
 to the display's 16 characters (pass `false` as a third argument to left-align it),
 text longer than 16 characters scrolls through the display in a loop, and lower case is shown as upper case because the display has no lower-case
-letters. Umlauts work (Ä, Ö, Ü; ß becomes `SS`). Characters the display cannot show,
-including `#`, `$` and `%`, appear as `?`. The example
-config shows the grounds container level ("TRESTER 3/8") for 10 s after each brew, and
+letters. Umlauts work (Ä, Ö, Ü; ß becomes `SS`), and so do `°`, `*`, `%`, `_` and quotes.
+Characters the display cannot show, such as `/`, `!`, `#` and `&`, appear as `?`; the
+full character table is in [docs/protocol.md](docs/protocol.md#character-set). The example
+config shows the grounds container level ("TRESTER 3 VON 8") for 10 s after each brew, and
 has a "Show grounds level" button that does the same on demand.
 
 Commands from `send_command()` run before background polls, and the status is read

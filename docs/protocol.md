@@ -92,17 +92,39 @@ shows garbage, so always send exactly 16 characters, padded with spaces. The tex
 stays until `DR:`. It replaces the machine's own text in the menu as well. These
 menu entries still draw their own text over it: Wasserhärte, 1 Tasse, Dampfportion
 and Automatische Ausschaltzeit. On Bezüge the counter is still shown on the right.
-The display only draws character codes `0x20`–`0x5F` (digits, upper case and
-symbols). From `0x60` (lower case and up) the whole display shows garbage, so text
-must be upper case. It is ASCII except for three codes, which hold the umlauts:
+#### Character set
 
-| Code   | ASCII | F90 display |
-|--------|-------|-------------|
-| `0x23` | `#`   | `Ä`         |
-| `0x24` | `$`   | `Ö`         |
-| `0x25` | `%`   | `Ü`         |
+The display only draws codes `0x20`–`0x5F`. Codes `0x00`–`0x1F` and everything from
+`0x60` (lower case and up) show garbage, so text must be upper case. Digits, `A`–`Z`
+and `: ; < = > ? @` are ASCII; the rest differs:
 
-No code for `ß` was found.
+| Code   | ASCII | F90 display                                   |
+|--------|-------|-----------------------------------------------|
+| `0x20` | space | space                                         |
+| `0x21` | `!`   | `_`                                           |
+| `0x22` | `"`   | filled box                                    |
+| `0x23` | `#`   | `Ä`                                           |
+| `0x24` | `$`   | `Ö`                                           |
+| `0x25` | `%`   | `Ü`                                           |
+| `0x26` | `&`   | large `*`                                     |
+| `0x27` | `'`   | small 2×2 square at the top                   |
+| `0x28` | `(`   | raised `(`, like an opening quote             |
+| `0x29` | `)`   | raised `)`, like a closing quote              |
+| `0x2A` | `*`   | `°`                                           |
+| `0x2B` | `+`   | `+`                                           |
+| `0x2C` | `,`   | `,`                                           |
+| `0x2D` | `-`   | `-`                                           |
+| `0x2E` | `.`   | `.`                                           |
+| `0x2F` | `/`   | `%`                                           |
+| `0x5B` | `[`   | bar: leftmost column + bottom row             |
+| `0x5C` | `\`   | bar: two leftmost columns + bottom row        |
+| `0x5D` | `]`   | bar: 2nd and 3rd column + bottom row          |
+| `0x5E` | `^`   | bar: 3rd and 4th column + bottom row          |
+| `0x5F` | `_`   | bar: 4th and last column + bottom row         |
+
+There is no `/`, `!`, `#`, `$`, `&`, `(`, `)`, `[`, `]` or `ß`. `show_text()` sends `ß`
+as `SS`, `(` `)` and quotes as the raised strokes, and everything it cannot show as `?`.
+The `0x5B`–`0x5F` pieces look like the parts of a progress bar.
 
 ### Input status (`IC:`)
 
