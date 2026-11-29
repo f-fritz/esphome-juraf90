@@ -93,9 +93,16 @@ stays until `DR:`. It replaces the machine's own text in the menu as well. These
 menu entries still draw their own text over it: Wasserhärte, 1 Tasse, Dampfportion
 and Automatische Ausschaltzeit. On Bezüge the counter is still shown on the right.
 The display only draws character codes `0x20`–`0x5F` (digits, upper case and
-symbols) as ASCII. From `0x60` (lower case and up) the whole display shows garbage,
-so text must be upper case. Where the umlauts the machine uses itself are
-("BITTE WÄHLEN") is not known yet; `0x00`–`0x1F` are the remaining candidates.
+symbols). From `0x60` (lower case and up) the whole display shows garbage, so text
+must be upper case. It is ASCII except for three codes, which hold the umlauts:
+
+| Code   | ASCII | F90 display |
+|--------|-------|-------------|
+| `0x22` | `"`   | `Ä`         |
+| `0x23` | `#`   | `Ö`         |
+| `0x24` | `$`   | `Ü`         |
+
+No code for `ß` was found.
 
 ### Input status (`IC:`)
 

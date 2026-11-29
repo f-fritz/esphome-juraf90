@@ -76,7 +76,8 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// duration_ms == 0: keep it until clear_text().
   /// duration_ms > 0: show it for that long, then go back to the permanent text, if one
   /// is set, or to the machine's own text.
-  /// Text is trimmed, cut to 16 characters, upper-cased and, unless centered is false, centred.
+  /// Text is trimmed, cut to 16 characters, upper-cased and, unless centered is false,
+  /// centred. Umlauts are supported; ß becomes "SS".
   void show_text(const std::string &text, uint32_t duration_ms = 0, bool centered = true);
   /// Show the 16 raw character codes first .. first+15 (0x00-0x5F only), to find out
   /// what the display draws for each byte. Stays until clear_text().
