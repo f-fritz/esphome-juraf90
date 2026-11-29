@@ -79,6 +79,8 @@ and fill in your own values. That file is git-ignored.
   text. Can be changed at runtime with `id(jura).set_scroll_interval(ms)`. One display
   update takes roughly 0.45 s on the wire, so faster settings skip steps; the debug log
   reports after each pass how many.
+- **web_page** (*optional*, default `false`): serve the web page described below. Needs
+  `web_server:`.
 - **last_response** (*optional*, text sensor): the last command sent with
   `send_command()` and its reply. Background polls do not update it.
 
@@ -121,19 +123,29 @@ after every brew, use the blueprint below.
 
 ### Web page
 
-[example/webpage.yaml](example/webpage.yaml), included by the example config, makes the
-ESP serve its own page at `http://jura-f90.local/`. It needs neither internet nor
-Home Assistant. You can choose cup size and strength and start a brew, use the other
-buttons, see the machine status and grounds level, send text to the display, and see
-the statistics. It follows the browser's light or dark mode.
+The component can serve its own page for tablets and browsers at `http://jura-f90.local/`.
+It needs neither internet nor Home Assistant. You can choose cup size and strength and
+start a brew, use the other buttons, see the machine status and grounds level, send
+text to the display, and see the statistics. It follows the browser's light or dark
+mode.
 
 ![Web page on a tablet](docs/images/webpage.jpg)
 
-The page is in [example/web/](example/web/) and adds about 40 KB to the firmware. It
-addresses entities by name, so if you rename entities in the example config, change
-the names at the top of `jura-f90.js` too. Anyone in your network can use it; to
-require a login, see the `auth` lines in `webpage.yaml`. One or two open pages at a time
-are fine; each one costs the ESP8266 a few KB of RAM.
+```yaml
+jura_f90:
+  web_page: true
+
+web_server:      # the page uses its live updates and commands
+  port: 80
+  ota: false     # otherwise /update accepts firmware without a password
+```
+
+[example/webpage.yaml](example/webpage.yaml) has this with comments, including optional
+login. The page replaces ESPHome's standard page at `/` and adds about 40 KB to the
+firmware, web server included. It finds entities by their names from the example
+config, which are listed at the top of
+[components/jura_f90/web/jura-f90.js](components/jura_f90/web/jura-f90.js). One or two
+open pages at a time are fine; each costs the ESP8266 a few KB of RAM.
 
 ### Home Assistant blueprints
 

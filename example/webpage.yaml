@@ -1,18 +1,16 @@
 # A web page for the machine, served by the ESP itself: open http://jura-f90.local/
 # (or the device's IP) on a tablet or computer in the same network. No internet or
-# Home Assistant needed. The page is in web/ and built into the firmware.
+# Home Assistant needed. The page is part of the component (components/jura_f90/web).
 #
 # Each open page keeps a connection to the ESP, which costs a few KB of RAM; one or
 # two at a time are fine on an ESP8266.
 
+jura_f90:
+  web_page: true
+
+# The page needs ESPHome's web server for live updates and commands.
 web_server:
   port: 80
-  version: 3
-  # Our own page instead of ESPHome's standard one
-  css_include: web/jura-f90.css
-  js_include: web/jura-f90.js
-  css_url: ""
-  js_url: ""
   # The web server would otherwise accept firmware uploads at /update without any
   # password, which would get around the encrypted OTA in jura-f90.yaml.
   ota: false

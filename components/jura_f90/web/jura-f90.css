@@ -1,4 +1,4 @@
-/* Jura F90 web page. Built into the firmware by example/webpage.yaml. */
+/* Jura F90 web page, built into the firmware with `jura_f90: web_page: true`. */
 :root {
   --bg: #f4f1ec;
   --card: #ffffff;

@@ -1,6 +1,10 @@
+import gzip
+from pathlib import Path
+
 import esphome.codegen as cg
-from esphome.components import binary_sensor, sensor, text_sensor, uart
+from esphome.components import binary_sensor, sensor, text_sensor, uart, web_server_base
 import esphome.config_validation as cv
+import esphome.final_validate as fv
 from esphome.const import (
     CONF_ID,
     DEVICE_CLASS_HEAT,
@@ -24,6 +28,11 @@ CONF_GROUNDS_CONTAINER_PERCENT = "grounds_container_percent"
 CONF_GROUNDS_CONTAINER_CAPACITY = "grounds_container_capacity"
 CONF_COUNTERS_UPDATE_INTERVAL = "counters_update_interval"
 CONF_SCROLL_INTERVAL = "scroll_interval"
+CONF_WEB_PAGE = "web_page"
+CONF_WEB_PAGE_DATA_ID = "web_page_data_id"
+CONF_WEB_SERVER_BASE_ID = web_server_base.CONF_WEB_SERVER_BASE_ID
+
+WEB_DIR = Path(__file__).parent / "web"
 
 jura_f90_ns = cg.esphome_ns.namespace("jura_f90")
 JuraF90 = jura_f90_ns.class_("JuraF90", cg.PollingComponent, uart.UARTDevice)
@@ -96,6 +105,12 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_GROUNDS_CONTAINER_CAPACITY, default=8): cv.int_range(
                 min=1, max=255
             ),
+            # Serve the page in web/ at "/" of ESPHome's web_server.
+            cv.Optional(CONF_WEB_PAGE, default=False): cv.boolean,
+            cv.GenerateID(CONF_WEB_PAGE_DATA_ID): cv.declare_id(cg.uint8),
+            cv.OnlyWith(CONF_WEB_SERVER_BASE_ID, "web_server_base"): cv.use_id(
+                web_server_base.WebServerBase
+            ),
             **{cv.Optional(name): schema for name, schema in COUNTERS.items()},
             **{cv.Optional(name): schema for name, schema in BINARY_SENSORS.items()},
         }
@@ -104,9 +119,32 @@ CONFIG_SCHEMA = (
     .extend(uart.UART_DEVICE_SCHEMA)
 )
 
-FINAL_VALIDATE_SCHEMA = uart.final_validate_device_schema(
+_UART_FINAL_VALIDATE = uart.final_validate_device_schema(
     "jura_f90", baud_rate=9600, require_tx=True, require_rx=True
 )
+
+
+def _final_validate(config):
+    _UART_FINAL_VALIDATE(config)
+    # The page uses web_server's /events stream and REST API.
+    if config[CONF_WEB_PAGE] and "web_server" not in fv.full_config.get():
+        raise cv.Invalid(f"'{CONF_WEB_PAGE}: true' needs 'web_server:' in the config")
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _final_validate
+
+
+def _build_web_page() -> bytes:
+    css = (WEB_DIR / "jura-f90.css").read_text(encoding="utf-8")
+    js = (WEB_DIR / "jura-f90.js").read_text(encoding="utf-8")
+    html = (
+        "<!DOCTYPE html><html lang=de><head><meta charset=UTF-8>"
+        '<meta name=viewport content="width=device-width,initial-scale=1">'
+        "<title>Jura F90</title><link rel=icon href=data:>"
+        f"<style>{css}</style></head><body><script type=module>{js}</script></body></html>"
+    )
+    return gzip.compress(html.encode("utf-8"), compresslevel=9, mtime=0)
 
 
 async def to_code(config):
@@ -117,6 +155,13 @@ async def to_code(config):
     cg.add(var.set_counters_update_interval(config[CONF_COUNTERS_UPDATE_INTERVAL]))
     cg.add(var.set_grounds_container_capacity(config[CONF_GROUNDS_CONTAINER_CAPACITY]))
     cg.add(var.set_scroll_interval(config[CONF_SCROLL_INTERVAL]))
+
+    if config[CONF_WEB_PAGE]:
+        page = _build_web_page()
+        data = cg.progmem_array(config[CONF_WEB_PAGE_DATA_ID], list(page))
+        base = await cg.get_variable(config[CONF_WEB_SERVER_BASE_ID])
+        cg.add(var.set_web_page(base, data, len(page)))
+        cg.add_define("USE_JURA_F90_WEB_PAGE")
 
     for index, name in enumerate(COUNTERS):
         if name in config:

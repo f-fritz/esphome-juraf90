@@ -1,4 +1,4 @@
-// Jura F90 web page. Built into the firmware by example/webpage.yaml.
+// Jura F90 web page, built into the firmware with `jura_f90: web_page: true`.
 //
 // It reads entity states from ESPHome's /events stream and sends commands with
 // POST /{domain}/{entity name}/{action}. The entity names below are the ones in

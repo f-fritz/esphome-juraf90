@@ -124,7 +124,31 @@ static bool echo_matches(const std::string &command, const std::string &response
   return true;
 }
 
+#ifdef USE_JURA_F90_WEB_PAGE
+bool WebPageHandler::canHandle(AsyncWebServerRequest *request) const {
+  if (request->method() != HTTP_GET)
+    return false;
+#ifdef USE_ESP32
+  char url_buf[AsyncWebServerRequest::URL_BUF_SIZE];
+  return request->url_to(url_buf) == "/";
+#else
+  return request->url() == ESPHOME_F("/");
+#endif
+}
+
+void WebPageHandler::handleRequest(AsyncWebServerRequest *request) {
+  AsyncWebServerResponse *response = request->beginResponse(200, ESPHOME_F("text/html"), this->data_, this->size_);
+  response->addHeader(ESPHOME_F("Content-Encoding"), ESPHOME_F("gzip"));
+  request->send(response);
+}
+#endif
+
 void JuraF90::setup() {
+#ifdef USE_JURA_F90_WEB_PAGE
+  // Before web_server's setup (it runs after WiFi), so this handler comes first.
+  if (this->web_server_base_ != nullptr)
+    this->web_server_base_->add_handler(this->web_page_);
+#endif
   if (this->needs_counters_())
     this->set_interval("counters", this->counters_interval_ms_, [this]() { this->poll_counters_(); });
 }

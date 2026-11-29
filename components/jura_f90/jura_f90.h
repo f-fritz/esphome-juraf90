@@ -9,6 +9,11 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
+#include "esphome/core/defines.h"
+
+#ifdef USE_JURA_F90_WEB_PAGE
+#include "esphome/components/web_server_base/web_server_base.h"
+#endif
 
 namespace esphome {
 namespace jura_f90 {
@@ -43,6 +48,22 @@ enum Flag : uint8_t {
   FLAG_COUNT,
 };
 
+#ifdef USE_JURA_F90_WEB_PAGE
+// Serves the gzipped page from components/jura_f90/web at "/". It is registered before
+// web_server's own handler, so it takes "/" over; /events and the REST API stay with
+// web_server, and its authentication applies here too.
+class WebPageHandler : public AsyncWebHandler {
+ public:
+  WebPageHandler(const uint8_t *data, size_t size) : data_(data), size_(size) {}
+  bool canHandle(AsyncWebServerRequest *request) const override;
+  void handleRequest(AsyncWebServerRequest *request) override;
+
+ protected:
+  const uint8_t *data_;
+  size_t size_;
+};
+#endif
+
 class JuraF90 : public PollingComponent, public uart::UARTDevice {
  public:
   void setup() override;
@@ -66,6 +87,12 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   void set_strength_sensor(text_sensor::TextSensor *sens) { this->strength_sensor_ = sens; }
   void set_last_response_sensor(text_sensor::TextSensor *sens) { this->last_response_sensor_ = sens; }
   void set_counters_update_interval(uint32_t ms) { this->counters_interval_ms_ = ms; }
+#ifdef USE_JURA_F90_WEB_PAGE
+  void set_web_page(web_server_base::WebServerBase *base, const uint8_t *data, size_t size) {
+    this->web_server_base_ = base;
+    this->web_page_ = new WebPageHandler(data, size);  // NOLINT: lives as long as the device
+  }
+#endif
 
   /// Queue a command such as "AN:01" or "FA:06". "\r\n" is appended automatically.
   /// These run before any background polling, and their reply goes to last_response.
@@ -144,6 +171,10 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   text_sensor::TextSensor *last_response_sensor_{nullptr};
   uint32_t counters_interval_ms_{60000};
   bool counters_polled_{false};
+#ifdef USE_JURA_F90_WEB_PAGE
+  web_server_base::WebServerBase *web_server_base_{nullptr};
+  WebPageHandler *web_page_{nullptr};
+#endif
   std::string permanent_text_;  // in the display's character set; empty if none
   bool permanent_centered_{true};
 
