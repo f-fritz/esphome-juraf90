@@ -71,10 +71,10 @@ jura_f90:
     name: "Refill beans"
   heated_up:
     name: "Heated up"
-  requires_rinse_now:
-    name: "Rinse required"
-  requires_rinse_later:
-    name: "Rinse required soon"
+  requires_rinse_now:        # the machine asks for a rinse now, e.g. after heating up
+    name: "Rinse required now"
+  requires_rinse_later:      # it has been used and will rinse when switched off
+    name: "Rinse due at power-off"
   rinsing:
     name: "Rinsing"
   lamps:
@@ -92,7 +92,7 @@ jura_f90:
   # Grounds container
   grounds_container_level:
     id: jura_grounds_level
-    name: "Grounds container"
+    name: "Grounds container brews"   # brews since it was emptied
     # The level goes up by one per brew: show it on the display as a bar graph.
     on_value:
       then:
@@ -102,7 +102,7 @@ jura_f90:
               id(show_grounds_level).execute();
             last = x;
   grounds_container_percent:
-    name: "Grounds container fill"
+    name: "Grounds container fill level"   # the same, in % of grounds_container_capacity
   grounds_container_capacity: 8
 
   # Counters

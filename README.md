@@ -10,11 +10,13 @@ Only the F90 is supported and tested. Other Jura models use other command codes.
 
 - Commands such as power on/off, rinse, one/two cups, hot water, powder coffee,
   cup size, strength and steamer preheat
-- Machine status: power, heated up, rinse required (now / soon), rinsing, water low,
-  refill beans, drip tray missing
+- Machine status: power, heated up, rinse required now (e.g. after heating up), rinse
+  due at power-off (after the machine has been used), rinsing, water low, refill beans,
+  drip tray missing
 - The cup size and strength that "Start" will brew, which the example config shows as
   select entities
-- Grounds container fill level (brews since it was emptied, and a percentage)
+- Grounds container: the number of brews since it was emptied, and the same as a
+  fill level in percent
 - Counters read with `RT:00`: cups (single, double, S/M/L, powder), rinses,
   cleanings, descalings and brews since cleaning
 - Custom text on the display: permanent or for a set time, scrolling when longer than
@@ -78,16 +80,17 @@ and fill in your own values. That file is git-ignored.
 - **last_response** (*optional*, text sensor): the last command sent with
   `send_command()` and its reply. Background polls do not update it.
 
-Status (*optional*, binary sensors): **power**, **heated_up**, **requires_rinse_now**,
-**requires_rinse_later**, **rinsing**, **water_low**, **refill_beans**, **tray_missing**,
-**lamps**.
+Status (*optional*, binary sensors): **power**, **heated_up**, **requires_rinse_now**
+(the machine asks for a rinse now, e.g. after heating up), **requires_rinse_later** (it
+has been used and will rinse when switched off), **rinsing**, **water_low**,
+**refill_beans**, **tray_missing**, **lamps**.
 
 Selection (*optional*, text sensors): **cup_size** (`Small` / `Medium` / `Large`) and
 **strength** (`Mild` / `Normal` / `Strong`).
 
-Grounds container (*optional*, sensors): **grounds_container_level** (brews since emptied)
-and **grounds_container_percent**, computed from **grounds_container_capacity**
-(*optional*, default `8`).
+Grounds container (*optional*, sensors): **grounds_container_level** (number of brews
+since it was emptied) and **grounds_container_percent** (the same as a fill level in
+percent of **grounds_container_capacity**, *optional*, default `8`).
 
 Counters (*optional*, sensors): **cups_single**, **cups_double**, **cups_small**,
 **cups_medium**, **cups_large**, **cups_powder**, **rinses**, **cleanings**,

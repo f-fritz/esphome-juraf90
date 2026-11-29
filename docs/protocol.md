@@ -159,9 +159,9 @@ then checking on a real F90. "Bit n" counts from the least significant bit.
 | `RR:0E`  | `== 0400`        | Drip tray missing (`0000` when inserted)        |
 | `RR:DA`  | `== 0024`        | Water tank needs refilling (`8024` when fine)   |
 | `RR:04`  | bit 2            | Refill beans                                    |
-| `RR:04`  | bit 7            | Rinse will be required soon                     |
+| `RR:04`  | bit 7            | Used since the last rinse: rinses at power-off  |
 | `RR:04`  | bit 10           | Heated up and ready to brew                     |
-| `RR:30`  | `== 9000`        | "Rinse" prompt on the display                   |
+| `RR:30`  | `== 9000`        | "Rinse" prompt on the display, e.g. after heating up |
 | `RR:30`  | bit 13           | Rinsing                                         |
 | `RR:66`  | bit 0            | Lamps (small sample, less certain)              |
 | `RR:74`  | bits 1 / 2 / 3   | Selected cup size: large / medium / small       |
