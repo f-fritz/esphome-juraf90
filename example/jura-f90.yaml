@@ -1,0 +1,162 @@
+# Example ESPHome config for a Jura Impressa F90.
+#
+# All credentials come from secrets.yaml (see secrets.example.yaml).
+# Never put real keys, passwords or network names into this file.
+
+esphome:
+  name: jura-f90
+  friendly_name: Jura F90
+
+esp8266:
+  board: nodemcuv2
+
+external_components:
+  # Use the GitHub source once the repo is public, or the local path while developing.
+  # - source: github://f-fritz/esphome-juraf90@main
+  #   components: [jura_f90]
+  - source:
+      type: local
+      path: ../components
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Jura F90 Fallback"
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+uart:
+  id: uart_bus
+  tx_pin: D1
+  rx_pin: D2
+  baud_rate: 9600
+
+jura_f90:
+  id: jura
+  uart_id: uart_bus
+  update_interval: 300s
+  last_response:
+    name: "Last response"
+    entity_category: diagnostic
+  cups_single:
+    name: "Single cups"
+  cups_double:
+    name: "Double cups"
+  cups_small:
+    name: "Small cups"
+  cups_medium:
+    name: "Medium cups"
+  cups_large:
+    name: "Large cups"
+  cups_powder:
+    name: "Powder coffees"
+  rinses:
+    name: "Rinses"
+  cleanings:
+    name: "Cleanings"
+  descalings:
+    name: "Descalings"
+
+# The machine does not report its power state yet, so this switch is optimistic.
+switch:
+  - platform: template
+    name: "Power"
+    icon: "mdi:coffee-maker"
+    optimistic: true
+    assumed_state: true
+    turn_on_action:
+      - lambda: id(jura).send_command("AN:01");
+    turn_off_action:
+      - lambda: id(jura).send_command("AN:02");
+
+button:
+  - platform: template
+    name: "Rinse"
+    icon: "mdi:cup-water"
+    on_press:
+      - lambda: id(jura).send_command("FA:02");
+  - platform: template
+    name: "One cup"
+    icon: "mdi:numeric-1"
+    on_press:
+      - lambda: id(jura).send_command("FA:06");
+  - platform: template
+    name: "Two cups"
+    icon: "mdi:numeric-2"
+    on_press:
+      - lambda: id(jura).send_command("FA:07");
+  - platform: template
+    name: "Preheat steamer"
+    icon: "mdi:kettle-steam"
+    on_press:
+      - lambda: id(jura).send_command("FA:09");
+  - platform: template
+    name: "Hot water"
+    icon: "mdi:water-boiler"
+    on_press:
+      - lambda: id(jura).send_command("FA:0A");
+  - platform: template
+    name: "Powder coffee"
+    icon: "mdi:spoon-sugar"
+    on_press:
+      - lambda: id(jura).send_command("FA:0B");
+  - platform: template
+    name: "Size large"
+    icon: "mdi:size-l"
+    on_press:
+      - lambda: id(jura).send_command("FA:0D");
+  - platform: template
+    name: "Size medium"
+    icon: "mdi:size-m"
+    on_press:
+      - lambda: id(jura).send_command("FA:0E");
+  - platform: template
+    name: "Size small"
+    icon: "mdi:size-s"
+    on_press:
+      - lambda: id(jura).send_command("FA:0F");
+  - platform: template
+    name: "Strength mild"
+    icon: "mdi:signal-cellular-1"
+    on_press:
+      - lambda: id(jura).send_command("FA:10");
+  - platform: template
+    name: "Strength normal"
+    icon: "mdi:signal-cellular-2"
+    on_press:
+      - lambda: id(jura).send_command("FA:11");
+  - platform: template
+    name: "Strength strong"
+    icon: "mdi:signal-cellular-3"
+    on_press:
+      - lambda: id(jura).send_command("FA:12");
+  - platform: template
+    name: "Start"
+    icon: "mdi:play"
+    on_press:
+      - lambda: id(jura).send_command("FA:19");
+
+# Send any command (for example "IC:" or "RR:00") and read the answer in "Last response".
+text:
+  - platform: template
+    name: "Raw command"
+    icon: "mdi:console"
+    entity_category: config
+    mode: text
+    optimistic: true
+    max_length: 16
+    set_action:
+      - lambda: id(jura).send_command(x);

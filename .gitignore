@@ -1,0 +1,35 @@
+# --- Personal data: never commit ---
+secrets.yaml
+**/secrets.yaml
+*.secret.yaml
+.env
+.env.*
+
+# Raw UART captures / logs from your own machine
+*.log
+*.csv
+captures/
+logs/
+dumps/
+
+# Notebooks tend to embed captured data in their outputs
+*.ipynb
+.ipynb_checkpoints/
+
+# --- ESPHome / PlatformIO build output ---
+.esphome/
+**/.esphome/
+.pioenvs/
+.piolibdeps/
+.pio/
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
