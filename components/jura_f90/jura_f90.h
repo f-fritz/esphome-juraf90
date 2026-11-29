@@ -76,7 +76,8 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// duration_ms == 0: keep it until clear_text().
   /// duration_ms > 0: show it for that long, then go back to the permanent text, if one
   /// is set, or to the machine's own text.
-  void show_text(const std::string &text, uint32_t duration_ms = 0);
+  /// Text is trimmed, cut to 16 characters and, unless centered is false, centred.
+  void show_text(const std::string &text, uint32_t duration_ms = 0, bool centered = true);
   /// Remove any text and give the display back to the machine (DR:).
   void clear_text();
 

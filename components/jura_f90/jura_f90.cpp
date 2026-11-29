@@ -171,21 +171,29 @@ void JuraF90::send_command(const std::string &command) {
   this->queue_.push_back(command);
 }
 
-void JuraF90::show_text(const std::string &text, uint32_t duration_ms) {
-  // The display does not clear unused positions, so always send all 16. Non-ASCII
+void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool centered) {
+  // The display does not clear unused positions, so always send all 16. Longer text
+  // is cut off. Non-ASCII
   // characters (UTF-8 sequences) count as one position and become '?', since the
   // display's character set beyond ASCII is unknown.
-  std::string padded;
-  for (size_t i = 0; i < text.size() && padded.size() < DISPLAY_WIDTH; i++) {
+  std::string clean;
+  for (size_t i = 0; i < text.size(); i++) {
     const auto c = static_cast<unsigned char>(text[i]);
     if (c >= 0x20 && c < 0x7F) {
-      padded += static_cast<char>(c);
+      clean += static_cast<char>(c);
     } else if (c >= 0xC0) {
-      padded += '?';  // start of a multi-byte character
+      clean += '?';  // start of a multi-byte character
     } else if (c < 0x80) {
-      padded += ' ';  // control character
+      clean += ' ';  // control character
     }  // 0x80-0xBF: continuation byte, already counted
   }
+
+  // Trim, cut to the display width, then centre.
+  const size_t first = clean.find_first_not_of(' ');
+  clean = first == std::string::npos ? "" : clean.substr(first, clean.find_last_not_of(' ') - first + 1);
+  if (clean.size() > DISPLAY_WIDTH)
+    clean.resize(DISPLAY_WIDTH);
+  std::string padded = centered ? std::string((DISPLAY_WIDTH - clean.size()) / 2, ' ') + clean : clean;
   padded.resize(DISPLAY_WIDTH, ' ');
 
   this->cancel_timeout("restore_text");

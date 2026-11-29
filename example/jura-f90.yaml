@@ -228,7 +228,9 @@ text:
     icon: "mdi:message-text-outline"
     mode: text
     optimistic: true
-    max_length: 16
+    # Longer text is cut to the display's 16 characters on the device. A limit of
+    # 16 here would make ESPHome reject longer input, so the display would not change.
+    max_length: 64
     set_action:
       - lambda: |-
           if (x.empty()) id(jura).clear_text();

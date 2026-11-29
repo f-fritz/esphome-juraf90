@@ -89,8 +89,9 @@ Counters (*optional*, sensors): **cups_single**, **cups_double**, **cups_small**
 To show text on the display instead of "BITTE WÄHLEN", call
 `id(jura).show_text("Hello");`. It stays until `id(jura).clear_text();`. With a duration,
 `id(jura).show_text("Hello", 10000);` shows the text for 10 s and then brings back the
-permanent text, or the machine's own text if there is none. Text is padded to the
-display's 16 characters, and characters outside ASCII are shown as `?`. The example
+permanent text, or the machine's own text if there is none. Text is centred and padded
+to the display's 16 characters (pass `false` as a third argument to left-align it),
+longer text is cut off, and characters outside ASCII are shown as `?`. The example
 config shows the grounds container level ("TRESTER 3/8") for 10 s after each brew.
 
 Commands from `send_command()` run before background polls, and the status is read
