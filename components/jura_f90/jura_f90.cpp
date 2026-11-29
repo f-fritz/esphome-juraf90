@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 
 #include "esphome/core/hal.h"
@@ -71,6 +72,23 @@ static void encode_char(uint8_t c, uint8_t out[4]) {
       b &= ~(1 << 5);
     out[i] = b;
   }
+}
+
+// Logs and text sensors go to Home Assistant as UTF-8 strings. A raw byte >= 0x80 is
+// not valid UTF-8 and makes the API client drop the connection, so escape it.
+static std::string printable(const std::string &s) {
+  std::string out;
+  for (char ch : s) {
+    const auto c = static_cast<unsigned char>(ch);
+    if (c >= 0x20 && c < 0x7F) {
+      out += ch;
+    } else {
+      char buf[5];
+      snprintf(buf, sizeof(buf), "\\x%02X", c);
+      out += buf;
+    }
+  }
+  return out;
 }
 
 // Parses exactly `length` hex characters at `start`. Returns false on any non-hex character.
@@ -165,7 +183,7 @@ void JuraF90::queue_poll_(const std::string &command) {
 
 void JuraF90::send_command(const std::string &command) {
   if (this->queue_.size() >= MAX_QUEUE_LENGTH) {
-    ESP_LOGW(TAG, "Command queue full, dropping '%s'", command.c_str());
+    ESP_LOGW(TAG, "Command queue full, dropping '%s'", printable(command).c_str());
     return;
   }
   this->queue_.push_back(command);
@@ -173,24 +191,19 @@ void JuraF90::send_command(const std::string &command) {
 
 void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool centered) {
   // The display does not clear unused positions, so always send all 16. Longer text
-  // is cut off. Text arrives as UTF-8; characters U+00A0-U+00FF (umlauts, ß, ...) are
-  // sent as one Latin-1 byte, which is assumed to be the display's character set.
-  // Anything else outside ASCII becomes '?'.
+  // is cut off. The machine garbles the display on bytes >= 0x80, so every non-ASCII
+  // character (a UTF-8 sequence) takes one position and becomes '?'. How the display
+  // encodes umlauts is not known yet; see show_charset().
   std::string clean;
   for (size_t i = 0; i < text.size(); i++) {
     const auto c = static_cast<unsigned char>(text[i]);
     if (c >= 0x20 && c < 0x7F) {
       clean += static_cast<char>(c);
+    } else if (c >= 0xC0) {
+      clean += '?';  // start of a multi-byte character
     } else if (c < 0x80) {
       clean += ' ';  // control character
-    } else if ((c == 0xC2 || c == 0xC3) && i + 1 < text.size() &&
-               (static_cast<unsigned char>(text[i + 1]) & 0xC0) == 0x80) {
-      const uint8_t latin1 = ((c & 0x03) << 6) | (static_cast<unsigned char>(text[i + 1]) & 0x3F);
-      clean += latin1 >= 0xA0 ? static_cast<char>(latin1) : '?';
-      i++;
-    } else if (c >= 0xC0) {
-      clean += '?';  // start of another multi-byte character
-    }  // 0x80-0xBF: continuation byte of a character already replaced
+    }  // 0x80-0xBF: continuation byte, already counted
   }
 
   // Trim, cut to the display width, then centre.
@@ -216,14 +229,15 @@ void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool cent
 }
 
 void JuraF90::show_charset(uint8_t first) {
-  // Control characters could break the command framing (\r\n), so start at 0x20.
-  if (first < 0x20)
-    first = 0x20;
+  // Bytes >= 0x80 garble the display, so only 0x00-0x7F can be tested.
+  if (first > 0x70)
+    first = 0x70;
   std::string chars;
-  for (unsigned c = first; c < first + DISPLAY_WIDTH && c <= 0xFF; c++)
-    chars += static_cast<char>(c);
-  chars.resize(DISPLAY_WIDTH, ' ');
-  ESP_LOGI(TAG, "Showing characters 0x%02X-0x%02X", first, (unsigned) std::min(first + 15, 0xFF));
+  for (unsigned c = first; c < first + DISPLAY_WIDTH; c++) {
+    // 0x00 and CR/LF would break the command framing.
+    chars += (c == 0x00 || c == '\r' || c == '\n') ? ' ' : static_cast<char>(c);
+  }
+  ESP_LOGI(TAG, "Showing characters 0x%02X-0x%02X", first, first + 15);
   this->send_command("DA:" + chars);
 }
 
@@ -263,7 +277,7 @@ void JuraF90::start_next_command_() {
   this->tx_index_ = 0;
   this->last_char_sent_ms_ = millis() - CHAR_DELAY_MS;
   this->state_ = State::SENDING;
-  ESP_LOGV(TAG, "TX '%s'", this->current_command_.c_str());
+  ESP_LOGV(TAG, "TX '%s'", printable(this->current_command_).c_str());
 }
 
 void JuraF90::send_next_char_() {
@@ -311,16 +325,16 @@ void JuraF90::read_response_() {
       return;
     }
     if (len > MAX_RESPONSE_LENGTH) {
-      ESP_LOGW(TAG, "Response to '%s' too long, discarding", this->current_command_.c_str());
+      ESP_LOGW(TAG, "Response to '%s' too long, discarding", printable(this->current_command_).c_str());
       this->finish_command_();
       return;
     }
   }
 
   if (millis() - this->wait_start_ms_ > RESPONSE_TIMEOUT_MS) {
-    ESP_LOGW(TAG, "No response to '%s'", this->current_command_.c_str());
+    ESP_LOGW(TAG, "No response to '%s'", printable(this->current_command_).c_str());
     if (this->current_is_user_ && this->last_response_sensor_ != nullptr)
-      this->last_response_sensor_->publish_state(this->current_command_ + " -> (no response)");
+      this->last_response_sensor_->publish_state(printable(this->current_command_) + " -> (no response)");
     this->finish_command_();
   }
 }
@@ -337,13 +351,13 @@ void JuraF90::finish_command_() {
 
 void JuraF90::handle_response_(const std::string &command, const std::string &response) {
   if (this->current_is_user_) {
-    ESP_LOGD(TAG, "'%s' -> '%s'", command.c_str(), response.c_str());
+    ESP_LOGD(TAG, "'%s' -> '%s'", printable(command).c_str(), printable(response).c_str());
     if (this->last_response_sensor_ != nullptr)
-      this->last_response_sensor_->publish_state(command + " -> " + response);
+      this->last_response_sensor_->publish_state(printable(command) + " -> " + printable(response));
   }
 
   if (!echo_matches(command, response)) {
-    ESP_LOGW(TAG, "Unexpected response '%s' to '%s', discarding", response.c_str(), command.c_str());
+    ESP_LOGW(TAG, "Unexpected response '%s' to '%s', discarding", printable(response).c_str(), printable(command).c_str());
     return;
   }
 
@@ -360,7 +374,7 @@ void JuraF90::parse_counters_(const std::string &response) {
   for (uint8_t i = 0; i < COUNTER_COUNT; i++) {
     const auto &field = COUNTER_FIELDS[i];
     if (!parse_hex(response, field.start, field.length, values[i])) {
-      ESP_LOGW(TAG, "RT response invalid at %s: '%s'", field.name, response.c_str());
+      ESP_LOGW(TAG, "RT response invalid at %s: '%s'", field.name, printable(response).c_str());
       return;
     }
   }
@@ -386,7 +400,7 @@ void JuraF90::parse_counters_(const std::string &response) {
 void JuraF90::parse_register_(const std::string &command, const std::string &response) {
   unsigned long value;
   if (!parse_hex(response, 3, 4, value)) {
-    ESP_LOGW(TAG, "Invalid register response '%s' to '%s'", response.c_str(), command.c_str());
+    ESP_LOGW(TAG, "Invalid register response '%s' to '%s'", printable(response).c_str(), printable(command).c_str());
     return;
   }
 

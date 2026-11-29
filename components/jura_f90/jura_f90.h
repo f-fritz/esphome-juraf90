@@ -78,8 +78,8 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// is set, or to the machine's own text.
   /// Text is trimmed, cut to 16 characters and, unless centered is false, centred.
   void show_text(const std::string &text, uint32_t duration_ms = 0, bool centered = true);
-  /// Show the 16 raw character codes first .. first+15, to find out what the display
-  /// draws for each byte. Stays until clear_text().
+  /// Show the 16 raw character codes first .. first+15 (0x00-0x7F only), to find out
+  /// what the display draws for each byte. Stays until clear_text().
   void show_charset(uint8_t first);
   /// Remove any text and give the display back to the machine (DR:).
   void clear_text();

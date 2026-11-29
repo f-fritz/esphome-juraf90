@@ -91,8 +91,7 @@ To show text on the display instead of "BITTE WÄHLEN", call
 `id(jura).show_text("Hello", 10000);` shows the text for 10 s and then brings back the
 permanent text, or the machine's own text if there is none. Text is centred and padded
 to the display's 16 characters (pass `false` as a third argument to left-align it),
-longer text is cut off, and umlauts are sent as Latin-1 (ISO 8859-1) bytes. Other characters
-outside ASCII are shown as `?`. The example
+longer text is cut off, and characters outside ASCII, including umlauts, are shown as `?` for now. The example
 config shows the grounds container level ("TRESTER 3/8") for 10 s after each brew, and
 has a "Show grounds level" button that does the same on demand.
 
