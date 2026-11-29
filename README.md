@@ -16,7 +16,8 @@ Only the F90 is supported and tested. Other Jura models use other command codes.
 - Grounds container fill level (brews since it was emptied, and a percentage)
 - Counters read with `RT:00`: cups (single, double, S/M/L, powder), rinses,
   cleanings, descalings and brews since cleaning
-- Custom text on the display, for a set time or until cleared
+- Custom text on the display, permanent or for a set time, and the grounds
+  container level after each brew
 - A raw command entity and a "last response" sensor for protocol exploration
 - Non-blocking UART handling, so the ESP does not stall while waiting for the machine
 
@@ -85,9 +86,12 @@ Counters (*optional*, sensors): **cups_single**, **cups_double**, **cups_small**
 **cups_medium**, **cups_large**, **cups_powder**, **rinses**, **cleanings**,
 **descalings**, **brews_since_cleaning**.
 
-To show text on the display, call `id(jura).show_text("Hello", 10000);`: the text is
-padded to the display's 16 characters and cleared after 10 s. Without a duration it
-stays until `id(jura).clear_text();`. Characters outside ASCII are shown as `?`.
+To show text on the display instead of "BITTE WÄHLEN", call
+`id(jura).show_text("Hello");`. It stays until `id(jura).clear_text();`. With a duration,
+`id(jura).show_text("Hello", 10000);` shows the text for 10 s and then brings back the
+permanent text, or the machine's own text if there is none. Text is padded to the
+display's 16 characters, and characters outside ASCII are shown as `?`. The example
+config shows the grounds container level ("TRESTER 3/8") for 10 s after each brew.
 
 Commands from `send_command()` run before background polls, and the status is read
 again right after each one.

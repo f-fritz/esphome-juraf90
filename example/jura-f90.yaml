@@ -48,7 +48,7 @@ jura_f90:
   id: jura
   uart_id: uart_bus
   update_interval: 10s           # status registers (RR:)
-  counters_update_interval: 60s  # counters page (RT:00)
+  counters_update_interval: 10s  # counters page (RT:00); also how soon a brew is noticed
   last_response:
     name: "Last response"
 
@@ -85,6 +85,15 @@ jura_f90:
   # Grounds container
   grounds_container_level:
     name: "Grounds container"
+    # The level goes up by one per brew: show it for 10 s, e.g. "TRESTER 3/8".
+    on_value:
+      then:
+        - lambda: |-
+            static float last = NAN;
+            if (!std::isnan(last) && x > last)
+              id(jura).show_text(str_sprintf("TRESTER %d/%d", (int) x,
+                                             id(jura).get_grounds_container_capacity()), 10000);
+            last = x;
   grounds_container_percent:
     name: "Grounds container fill"
   grounds_container_capacity: 8
@@ -193,6 +202,9 @@ button:
     icon: "mdi:monitor-off"
     on_press:
       - lambda: id(jura).clear_text();
+      - text.set:
+          id: display_text
+          value: ""
 
 # Send any command (for example "IC:" or "RR:00") and read the answer in "Last response".
 text:
@@ -206,13 +218,17 @@ text:
     set_action:
       - lambda: id(jura).send_command(x);
 
-  # Shown for 30 s, then the machine's own display comes back.
-  # Use show_text(x) without a duration to keep it until "Clear display".
+  # Replaces "BITTE WÄHLEN" until "Clear display" is pressed or the text is emptied.
+  # Timed messages (like the grounds level) show briefly and then bring it back.
+  # For a text that disappears on its own, use show_text(x, 30000).
   - platform: template
+    id: display_text
     name: "Display text"
     icon: "mdi:message-text-outline"
     mode: text
     optimistic: true
     max_length: 16
     set_action:
-      - lambda: id(jura).show_text(x, 30000);
+      - lambda: |-
+          if (x.empty()) id(jura).clear_text();
+          else id(jura).show_text(x);

@@ -188,14 +188,23 @@ void JuraF90::show_text(const std::string &text, uint32_t duration_ms) {
   }
   padded.resize(DISPLAY_WIDTH, ' ');
 
-  this->cancel_timeout("clear_text");
+  this->cancel_timeout("restore_text");
   this->send_command("DA:" + padded);
-  if (duration_ms > 0)
-    this->set_timeout("clear_text", duration_ms, [this]() { this->send_command("DR:"); });
+  if (duration_ms == 0) {
+    this->permanent_text_ = padded;
+    return;
+  }
+  this->set_timeout("restore_text", duration_ms, [this]() {
+    if (this->permanent_text_.empty())
+      this->send_command("DR:");
+    else
+      this->send_command("DA:" + this->permanent_text_);
+  });
 }
 
 void JuraF90::clear_text() {
-  this->cancel_timeout("clear_text");
+  this->cancel_timeout("restore_text");
+  this->permanent_text_.clear();
   this->send_command("DR:");
 }
 

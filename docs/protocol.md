@@ -84,7 +84,7 @@ blocks. The exact fields are not mapped yet.
 
 | Command      | Effect                                              |
 |--------------|-----------------------------------------------------|
-| `DA:<text>`  | Show text on the 16-character display               |
+| `DA:<text>`  | Replace the idle text ("BITTE WÄHLEN") and menu text |
 | `DR:`        | Give the display back to the machine                |
 
 `DA:` only overwrites as many positions as it is sent, and the rest of the display

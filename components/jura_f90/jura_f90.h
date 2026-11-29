@@ -61,6 +61,7 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   }
   void set_grounds_container_percent_sensor(sensor::Sensor *sens) { this->grounds_percent_sensor_ = sens; }
   void set_grounds_container_capacity(uint8_t capacity) { this->grounds_capacity_ = capacity; }
+  uint8_t get_grounds_container_capacity() const { return this->grounds_capacity_; }
   void set_cup_size_sensor(text_sensor::TextSensor *sens) { this->cup_size_sensor_ = sens; }
   void set_strength_sensor(text_sensor::TextSensor *sens) { this->strength_sensor_ = sens; }
   void set_last_response_sensor(text_sensor::TextSensor *sens) { this->last_response_sensor_ = sens; }
@@ -70,10 +71,13 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// These run before any background polling, and their reply goes to last_response.
   void send_command(const std::string &command);
 
-  /// Show text on the 16-character display (DA:). It replaces the machine's own text,
-  /// including in the menu, until cleared. duration_ms > 0 clears it automatically.
+  /// Show text on the 16-character display (DA:). It replaces the machine's own text
+  /// ("BITTE WÄHLEN"), including in the menu.
+  /// duration_ms == 0: keep it until clear_text().
+  /// duration_ms > 0: show it for that long, then go back to the permanent text, if one
+  /// is set, or to the machine's own text.
   void show_text(const std::string &text, uint32_t duration_ms = 0);
-  /// Give the display back to the machine (DR:).
+  /// Remove any text and give the display back to the machine (DR:).
   void clear_text();
 
  protected:
@@ -101,6 +105,7 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   text_sensor::TextSensor *last_response_sensor_{nullptr};
   uint32_t counters_interval_ms_{60000};
   bool counters_polled_{false};
+  std::string permanent_text_;  // padded to the display width; empty if none
 
   // User commands always run before background polls.
   std::deque<std::string> queue_;
