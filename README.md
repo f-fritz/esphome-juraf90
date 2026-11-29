@@ -20,8 +20,9 @@ Only the F90 is supported and tested. Other Jura models use other command codes.
 - Counters read with `RT:00`: cups (single, double, S/M/L, powder), rinses,
   cleanings, descalings and brews since cleaning
 - Custom text on the display: permanent or for a set time, scrolling when longer than
-  16 characters, with umlauts and a bar graph (the example shows the grounds level
-  after each brew)
+  16 characters, with umlauts and a bar graph
+- Home Assistant blueprints: show the grounds level after each brew, and a cleaning
+  reminder
 - Tools for working out unknown registers: dump, diff and watch them from Home
   Assistant, with the results in the ESPHome log
 - Non-blocking UART handling, so the ESP does not stall while waiting for the machine
@@ -113,8 +114,25 @@ so do `°`, `*`, `%`, `_` and quotes. Characters the display cannot show, such a
 `!`, `#` and `&`, appear as `?`. The full character table is in
 [docs/protocol.md](docs/protocol.md#character-set).
 
-The example config adds a "Display text" box and a "Clear display" button. It shows the
-grounds level as a bar for 10 s after each brew, and on demand with "Show grounds level".
+The example config adds a "Display text" box, a "Clear display" button and a "Show
+grounds level" button, which shows the grounds level as a bar for 10 s. To show it
+after every brew, use the blueprint below.
+
+### Home Assistant blueprints
+
+Two automation blueprints in [blueprints/](blueprints/automation/jura_f90/). Import them
+with the buttons, or copy the files to `config/blueprints/automation/jura_f90/`.
+
+- **Show grounds level after a brew**: when a brew counter goes up ("Single cups",
+  "Double cups", "Powder coffees"), it presses "Show grounds level".
+
+  [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ff-fritz%2Fesphome-juraf90%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjura_f90%2Fshow_grounds_after_brew.yaml)
+- **Cleaning reminder**: when "Cleanings" goes up, it stores today's date in a date
+  helper, and it sends a notification when the last cleaning is more than 30 days ago
+  (adjustable). Create the helper first: *Settings → Devices & services → Helpers →
+  Create helper → Date and/or time → Date*, and set it to your last cleaning.
+
+  [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ff-fritz%2Fesphome-juraf90%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjura_f90%2Fcleaning_reminder.yaml)
 
 ### Working out unknown registers
 

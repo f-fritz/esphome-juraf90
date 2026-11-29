@@ -93,14 +93,6 @@ jura_f90:
   grounds_container_level:
     id: jura_grounds_level
     name: "Grounds container brews"   # brews since it was emptied
-    # The level goes up by one per brew: show it on the display as a bar graph.
-    on_value:
-      then:
-        - lambda: |-
-            static float last = NAN;
-            if (!std::isnan(last) && x > last)
-              id(show_grounds_level).execute();
-            last = x;
   grounds_container_percent:
     name: "Grounds container fill level"   # the same, in % of grounds_container_capacity
   grounds_container_capacity: 8
@@ -128,7 +120,8 @@ jura_f90:
     name: "Descalings"
 
 # Shows the grounds container level for 10 s as "TRESTER ███_____" (3 of 8),
-# then restores the display.
+# then restores the display. Run by the "Show grounds level" button; the Home
+# Assistant blueprint in blueprints/ presses it after each brew.
 script:
   - id: show_grounds_level
     mode: restart

@@ -1,0 +1,103 @@
+blueprint:
+  name: Jura F90 – cleaning reminder
+  description: >
+    Remembers when the Jura F90 was last cleaned and sends a reminder when that
+    was too long ago.
+
+    When the "Cleanings" counter goes up, today's date is stored in a date helper.
+    Every day at the reminder time, the automation checks that date and runs the
+    notification if the last cleaning was more than the set number of days ago.
+    The reminder repeats daily until the machine is cleaned.
+
+    Create the helper first: Settings → Devices & services → Helpers → Create
+    helper → Date and/or time → "Date", named for example "Jura last cleaning".
+    Set it to the date of your last cleaning; until it has a date, no reminders
+    are sent.
+  domain: automation
+  source_url: https://github.com/f-fritz/esphome-juraf90/blob/main/blueprints/automation/jura_f90/cleaning_reminder.yaml
+  input:
+    cleanings_counter:
+      name: Cleanings counter
+      description: The "Cleanings" sensor of the Jura F90 device (not "Rinses").
+      selector:
+        entity:
+          domain: sensor
+    last_cleaning:
+      name: Last cleaning helper
+      description: A date helper (input_datetime) that stores the date of the last cleaning.
+      selector:
+        entity:
+          domain: input_datetime
+    max_days:
+      name: Remind after
+      description: Send the reminder when the last cleaning is more than this many days ago.
+      default: 30
+      selector:
+        number:
+          min: 1
+          max: 365
+          unit_of_measurement: days
+          mode: box
+    reminder_time:
+      name: Reminder time
+      description: Time of day at which the date is checked.
+      default: "09:00:00"
+      selector:
+        time: {}
+    notify_action:
+      name: Notification
+      description: >
+        What to do when a cleaning is due. The variables days_since (number of days)
+        and last_cleaning_date can be used in messages.
+      default:
+        - action: persistent_notification.create
+          data:
+            title: Jura F90
+            message: >
+              The last cleaning was {{ days_since }} days ago ({{ last_cleaning_date }}).
+              Time to run the cleaning program.
+      selector:
+        action: {}
+
+mode: queued
+
+variables:
+  last_cleaning_helper: !input last_cleaning
+  max_days: !input max_days
+  last_cleaning_date: "{{ states(last_cleaning_helper) }}"
+  # -1 while the helper has no date yet
+  days_since: >
+    {% set d = as_datetime(states(last_cleaning_helper), None) %}
+    {{ (now().date() - d.date()).days if d is not none else -1 }}
+
+triggers:
+  - trigger: state
+    entity_id: !input cleanings_counter
+    id: cleaned
+  - trigger: time
+    at: !input reminder_time
+    id: check
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: cleaned
+          # Only real increases: not the first value after a restart or an unavailable device.
+          - condition: template
+            value_template: >
+              {{ trigger.from_state is not none and trigger.to_state is not none
+                 and is_number(trigger.from_state.state) and is_number(trigger.to_state.state)
+                 and trigger.to_state.state | float > trigger.from_state.state | float }}
+        sequence:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: !input last_cleaning
+            data:
+              date: "{{ now().date() }}"
+      - conditions:
+          - condition: trigger
+            id: check
+          - condition: template
+            value_template: "{{ days_since | int > max_days | int }}"
+        sequence: !input notify_action
