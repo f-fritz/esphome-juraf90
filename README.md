@@ -92,7 +92,8 @@ To show text on the display instead of "BITTE WÄHLEN", call
 permanent text, or the machine's own text if there is none. Text is centred and padded
 to the display's 16 characters (pass `false` as a third argument to left-align it),
 longer text is cut off, and characters outside ASCII are shown as `?`. The example
-config shows the grounds container level ("TRESTER 3/8") for 10 s after each brew.
+config shows the grounds container level ("TRESTER 3/8") for 10 s after each brew, and
+has a "Show grounds level" button that does the same on demand.
 
 Commands from `send_command()` run before background polls, and the status is read
 again right after each one.

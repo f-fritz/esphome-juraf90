@@ -85,15 +85,15 @@ jura_f90:
 
   # Grounds container
   grounds_container_level:
+    id: jura_grounds_level
     name: "Grounds container"
-    # The level goes up by one per brew: show it for 10 s, e.g. "TRESTER 3/8".
+    # The level goes up by one per brew: show it on the display, e.g. "TRESTER 3/8".
     on_value:
       then:
         - lambda: |-
             static float last = NAN;
             if (!std::isnan(last) && x > last)
-              id(jura).show_text(str_sprintf("TRESTER %d/%d", (int) x,
-                                             id(jura).get_grounds_container_capacity()), 10000);
+              id(show_grounds_level).execute();
             last = x;
   grounds_container_percent:
     name: "Grounds container fill"
@@ -120,6 +120,19 @@ jura_f90:
     name: "Cleanings"
   descalings:
     name: "Descalings"
+
+# Shows the grounds container level for 10 s, then restores the display.
+script:
+  - id: show_grounds_level
+    mode: restart
+    then:
+      - lambda: |-
+          const float level = id(jura_grounds_level).state;
+          const int capacity = id(jura).get_grounds_container_capacity();
+          if (std::isnan(level))
+            id(jura).show_text(str_sprintf("TRESTER ?/%d", capacity), 10000);
+          else
+            id(jura).show_text(str_sprintf("TRESTER %d/%d", (int) level, capacity), 10000);
 
 switch:
   - platform: template
@@ -198,6 +211,11 @@ button:
     icon: "mdi:play"
     on_press:
       - lambda: id(jura).send_command("FA:19");
+  - platform: template
+    name: "Show grounds level"
+    icon: "mdi:trash-can-outline"
+    on_press:
+      - script.execute: show_grounds_level
   - platform: template
     name: "Clear display"
     icon: "mdi:monitor-off"
