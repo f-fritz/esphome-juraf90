@@ -19,6 +19,7 @@ static const uint32_t COMMAND_GAP_MS = 250;
 static const uint32_t RESPONSE_TIMEOUT_MS = 2000;
 static const size_t MAX_RESPONSE_LENGTH = 200;
 static const size_t MAX_QUEUE_LENGTH = 16;
+static const size_t DISPLAY_WIDTH = 16;
 
 static const char *const COUNTERS_COMMAND = "RT:00";
 static const char *const CUP_SETTINGS_COMMAND = "RR:74";
@@ -168,6 +169,34 @@ void JuraF90::send_command(const std::string &command) {
     return;
   }
   this->queue_.push_back(command);
+}
+
+void JuraF90::show_text(const std::string &text, uint32_t duration_ms) {
+  // The display does not clear unused positions, so always send all 16. Non-ASCII
+  // characters (UTF-8 sequences) count as one position and become '?', since the
+  // display's character set beyond ASCII is unknown.
+  std::string padded;
+  for (size_t i = 0; i < text.size() && padded.size() < DISPLAY_WIDTH; i++) {
+    const auto c = static_cast<unsigned char>(text[i]);
+    if (c >= 0x20 && c < 0x7F) {
+      padded += static_cast<char>(c);
+    } else if (c >= 0xC0) {
+      padded += '?';  // start of a multi-byte character
+    } else if (c < 0x80) {
+      padded += ' ';  // control character
+    }  // 0x80-0xBF: continuation byte, already counted
+  }
+  padded.resize(DISPLAY_WIDTH, ' ');
+
+  this->cancel_timeout("clear_text");
+  this->send_command("DA:" + padded);
+  if (duration_ms > 0)
+    this->set_timeout("clear_text", duration_ms, [this]() { this->send_command("DR:"); });
+}
+
+void JuraF90::clear_text() {
+  this->cancel_timeout("clear_text");
+  this->send_command("DR:");
 }
 
 void JuraF90::loop() {

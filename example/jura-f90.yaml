@@ -188,6 +188,11 @@ button:
     icon: "mdi:play"
     on_press:
       - lambda: id(jura).send_command("FA:19");
+  - platform: template
+    name: "Clear display"
+    icon: "mdi:monitor-off"
+    on_press:
+      - lambda: id(jura).clear_text();
 
 # Send any command (for example "IC:" or "RR:00") and read the answer in "Last response".
 text:
@@ -197,6 +202,17 @@ text:
     entity_category: config
     mode: text
     optimistic: true
-    max_length: 16
+    max_length: 32
     set_action:
       - lambda: id(jura).send_command(x);
+
+  # Shown for 30 s, then the machine's own display comes back.
+  # Use show_text(x) without a duration to keep it until "Clear display".
+  - platform: template
+    name: "Display text"
+    icon: "mdi:message-text-outline"
+    mode: text
+    optimistic: true
+    max_length: 16
+    set_action:
+      - lambda: id(jura).show_text(x, 30000);

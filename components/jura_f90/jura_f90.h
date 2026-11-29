@@ -70,6 +70,12 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// These run before any background polling, and their reply goes to last_response.
   void send_command(const std::string &command);
 
+  /// Show text on the 16-character display (DA:). It replaces the machine's own text,
+  /// including in the menu, until cleared. duration_ms > 0 clears it automatically.
+  void show_text(const std::string &text, uint32_t duration_ms = 0);
+  /// Give the display back to the machine (DR:).
+  void clear_text();
+
  protected:
   enum class State : uint8_t { IDLE, SENDING, WAITING };
 

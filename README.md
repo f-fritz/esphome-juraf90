@@ -16,6 +16,7 @@ Only the F90 is supported and tested. Other Jura models use other command codes.
 - Grounds container fill level (brews since it was emptied, and a percentage)
 - Counters read with `RT:00`: cups (single, double, S/M/L, powder), rinses,
   cleanings, descalings and brews since cleaning
+- Custom text on the display, for a set time or until cleared
 - A raw command entity and a "last response" sensor for protocol exploration
 - Non-blocking UART handling, so the ESP does not stall while waiting for the machine
 
@@ -83,6 +84,10 @@ and **grounds_container_percent**, computed from **grounds_container_capacity**
 Counters (*optional*, sensors): **cups_single**, **cups_double**, **cups_small**,
 **cups_medium**, **cups_large**, **cups_powder**, **rinses**, **cleanings**,
 **descalings**, **brews_since_cleaning**.
+
+To show text on the display, call `id(jura).show_text("Hello", 10000);`: the text is
+padded to the display's 16 characters and cleared after 10 s. Without a duration it
+stays until `id(jura).clear_text();`. Characters outside ASCII are shown as `?`.
 
 Commands from `send_command()` run before background polls, and the status is read
 again right after each one.

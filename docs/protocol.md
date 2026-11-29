@@ -80,6 +80,20 @@ before the machine asks to empty it.
 temperature, language, cup volume) changes bytes in the `RT:20` and `RT:80`
 blocks. The exact fields are not mapped yet.
 
+### Display (`DA:`, `DR:`)
+
+| Command      | Effect                                              |
+|--------------|-----------------------------------------------------|
+| `DA:<text>`  | Show text on the 16-character display               |
+| `DR:`        | Give the display back to the machine                |
+
+`DA:` only overwrites as many positions as it is sent, and the rest of the display
+shows garbage, so always send exactly 16 characters, padded with spaces. The text
+stays until `DR:`. It replaces the machine's own text in the menu as well. These
+menu entries still draw their own text over it: Wasserhärte, 1 Tasse, Dampfportion
+and Automatische Ausschaltzeit. On Bezüge the counter is still shown on the right.
+Characters beyond ASCII (umlauts) are untested.
+
 ### Input status (`IC:`)
 
 `IC:` returns `ic:` plus four hex bytes. Observations for the first byte:
