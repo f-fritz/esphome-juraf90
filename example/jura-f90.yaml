@@ -136,10 +136,9 @@ script:
           else
             id(jura).show_bar("TRESTER", level, capacity, 10000);
 
-# Display character test: page 1 shows codes 0x10-0x1F on the display, page 5
-# shows 0x50-0x5F, and so on. Codes 0x00, CR and LF are shown as a space.
-# Codes from 0x60 (page 6) garble the display.
-# Use "Clear display" afterwards.
+# Display character test: page 2 shows codes 0x20-0x2F on the display, page 5
+# shows 0x50-0x5F, and so on. Only these four pages hold characters (see
+# docs/protocol.md). Use "Clear display" afterwards.
 number:
   # Scroll speed to try out. The log reports after each pass how many steps had to be
   # skipped because the machine could not be updated that fast.
@@ -160,7 +159,7 @@ number:
     icon: "mdi:format-letter-case"
     entity_category: config
     optimistic: true
-    min_value: 0
+    min_value: 2
     max_value: 5
     step: 1
     set_action:

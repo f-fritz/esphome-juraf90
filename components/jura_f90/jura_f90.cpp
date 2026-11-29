@@ -393,14 +393,11 @@ void JuraF90::queue_display_(const std::string &command) {
 }
 
 void JuraF90::show_charset(uint8_t first) {
-  // Bytes >= 0x60 garble the display, so only 0x00-0x5F can be tested.
-  if (first > 0x50)
-    first = 0x50;
+  // Only 0x20-0x5F are characters; the codes below and above garble the display.
+  first = std::max<uint8_t>(0x20, std::min<uint8_t>(first, 0x50));
   std::string chars;
-  for (unsigned c = first; c < first + DISPLAY_WIDTH; c++) {
-    // 0x00 and CR/LF would break the command framing.
-    chars += (c == 0x00 || c == '\r' || c == '\n') ? ' ' : static_cast<char>(c);
-  }
+  for (unsigned c = first; c < first + DISPLAY_WIDTH; c++)
+    chars += static_cast<char>(c);
   ESP_LOGI(TAG, "Showing characters 0x%02X-0x%02X", first, first + 15);
   this->stop_scroll_();
   this->queue_display_("DA:" + chars);
