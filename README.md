@@ -21,6 +21,7 @@ Only the F90 is supported and tested. Other Jura models use other command codes.
   cleanings, descalings and brews since cleaning
 - Custom text on the display: permanent or for a set time, scrolling when longer than
   16 characters, with umlauts and a bar graph
+- A web page served by the ESP itself, for tablets and browsers (German)
 - Home Assistant blueprints: show the grounds level after each brew, and a cleaning
   reminder
 - Tools for working out unknown registers: dump, diff and watch them from Home
@@ -117,6 +118,22 @@ so do `°`, `*`, `%`, `_` and quotes. Characters the display cannot show, such a
 The example config adds a "Display text" box, a "Clear display" button and a "Show
 grounds level" button, which shows the grounds level as a bar for 10 s. To show it
 after every brew, use the blueprint below.
+
+### Web page
+
+[example/webpage.yaml](example/webpage.yaml), included by the example config, makes the
+ESP serve its own page at `http://jura-f90.local/`. It needs neither internet nor
+Home Assistant. You can choose cup size and strength and start a brew, use the other
+buttons, see the machine status and grounds level, send text to the display, and see
+the statistics. It follows the browser's light or dark mode.
+
+![Web page on a tablet](docs/images/webpage.jpg)
+
+The page is in [example/web/](example/web/) and adds about 40 KB to the firmware. It
+addresses entities by name, so if you rename entities in the example config, change
+the names at the top of `jura-f90.js` too. Anyone in your network can use it; to
+require a login, see the `auth` lines in `webpage.yaml`. One or two open pages at a time
+are fine; each one costs the ESP8266 a few KB of RAM.
 
 ### Home Assistant blueprints
 

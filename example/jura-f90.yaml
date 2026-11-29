@@ -43,6 +43,8 @@ captive_portal:
 # dumps and diffs, display character test). Remove this to leave them out.
 packages:
   discovery: !include discovery.yaml
+  # Web page for tablets and browsers, served by the ESP. Remove to leave it out.
+  webpage: !include webpage.yaml
 
 uart:
   id: uart_bus
