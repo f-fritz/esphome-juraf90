@@ -76,14 +76,16 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// duration_ms == 0: keep it until clear_text().
   /// duration_ms > 0: show it for that long, then go back to the permanent text, if one
   /// is set, or to the machine's own text.
-  /// Text is trimmed, cut to 16 characters, upper-cased and, unless centered is false,
-  /// centred. Umlauts are supported; ß becomes "SS".
+  /// Text is trimmed and upper-cased. Up to 16 characters are shown centred (unless
+  /// centered is false); longer text scrolls. Umlauts are supported; ß becomes "SS".
   void show_text(const std::string &text, uint32_t duration_ms = 0, bool centered = true);
   /// Show the 16 raw character codes first .. first+15 (0x00-0x5F only), to find out
   /// what the display draws for each byte. Stays until clear_text().
   void show_charset(uint8_t first);
   /// Remove any text and give the display back to the machine (DR:).
   void clear_text();
+  /// Time between two scroll steps of text longer than 16 characters.
+  void set_scroll_interval(uint32_t ms);
 
  protected:
   enum class State : uint8_t { IDLE, SENDING, WAITING };
@@ -101,6 +103,13 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   void parse_counters_(const std::string &response);
   void parse_register_(const std::string &command, const std::string &response);
 
+  void display_(const std::string &converted, bool centered);
+  void queue_display_(const std::string &command);
+  void scroll_step_();
+  std::string scroll_window_() const;
+  uint32_t scroll_hold_steps_() const;
+  void stop_scroll_();
+
   std::array<sensor::Sensor *, COUNTER_COUNT> counter_sensors_{};
   std::array<binary_sensor::BinarySensor *, FLAG_COUNT> flag_sensors_{};
   sensor::Sensor *grounds_percent_sensor_{nullptr};
@@ -110,15 +119,30 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   text_sensor::TextSensor *last_response_sensor_{nullptr};
   uint32_t counters_interval_ms_{60000};
   bool counters_polled_{false};
-  std::string permanent_text_;  // padded to the display width; empty if none
+  std::string permanent_text_;  // in the display's character set; empty if none
+  bool permanent_centered_{true};
+
+  uint32_t scroll_interval_ms_{500};
+  bool scrolling_{false};
+  std::string scroll_text_;  // text plus gap, shown in a loop
+  size_t scroll_pos_{0};
+  uint32_t scroll_hold_{0};
+  // Statistics for one pass, logged at its end
+  uint32_t scroll_steps_{0};
+  uint32_t scroll_skipped_{0};
+  uint32_t scroll_frame_ms_total_{0};
+  uint32_t scroll_frames_{0};
 
   // User commands always run before background polls.
   std::deque<std::string> queue_;
   std::deque<std::string> poll_queue_;
+  std::string display_command_;  // newest display update, sent between the two
   State state_{State::IDLE};
 
   std::string current_command_;
   bool current_is_user_{false};
+  bool current_is_display_{false};
+  uint32_t command_start_ms_{0};
   std::string tx_buffer_;
   size_t tx_index_{0};
   uint32_t last_char_sent_ms_{0};

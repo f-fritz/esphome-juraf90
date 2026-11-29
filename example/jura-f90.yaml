@@ -50,6 +50,7 @@ jura_f90:
   uart_id: uart_bus
   update_interval: 10s           # status registers (RR:)
   counters_update_interval: 10s  # counters page (RT:00); also how soon a brew is noticed
+  scroll_interval: 500ms         # text longer than 16 characters scrolls at this speed
   last_response:
     name: "Last response"
 
@@ -139,6 +140,20 @@ script:
 # Codes from 0x60 (page 6) garble the display.
 # Use "Clear display" afterwards.
 number:
+  # Scroll speed to try out. The log reports after each pass how many steps had to be
+  # skipped because the machine could not be updated that fast.
+  - platform: template
+    name: "Display scroll interval"
+    icon: "mdi:timer-outline"
+    entity_category: config
+    unit_of_measurement: ms
+    optimistic: true
+    initial_value: 500  # keep in step with scroll_interval above
+    min_value: 100
+    max_value: 2000
+    step: 50
+    set_action:
+      - lambda: id(jura).set_scroll_interval((uint32_t) x);
   - platform: template
     name: "Display charset page"
     icon: "mdi:format-letter-case"
@@ -262,9 +277,9 @@ text:
     icon: "mdi:message-text-outline"
     mode: text
     optimistic: true
-    # Longer text is cut to the display's 16 characters on the device. A limit of
-    # 16 here would make ESPHome reject longer input, so the display would not change.
-    max_length: 64
+    # Text longer than the display's 16 characters scrolls. ESPHome rejects input
+    # over max_length outright, so keep this at the maximum.
+    max_length: 255
     set_action:
       - lambda: |-
           if (x.empty()) id(jura).clear_text();

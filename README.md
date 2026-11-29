@@ -68,6 +68,10 @@ and fill in your own values. That file is git-ignored.
 
 - **update_interval** (*optional*, default `10s`): how often the status registers are polled.
 - **counters_update_interval** (*optional*, default `60s`): how often `RT:00` is read.
+- **scroll_interval** (*optional*, default `500ms`): time between two steps of scrolling
+  text. Can be changed at runtime with `id(jura).set_scroll_interval(ms)`. One display
+  update takes roughly 0.45 s on the wire, so faster settings skip steps; the debug log
+  reports after each pass how many.
 - **last_response** (*optional*, text sensor): the last command sent with
   `send_command()` and its reply. Background polls do not update it.
 
@@ -91,7 +95,7 @@ To show text on the display instead of "BITTE WÄHLEN", call
 `id(jura).show_text("Hello", 10000);` shows the text for 10 s and then brings back the
 permanent text, or the machine's own text if there is none. Text is centred and padded
 to the display's 16 characters (pass `false` as a third argument to left-align it),
-longer text is cut off, and lower case is shown as upper case because the display has no lower-case
+text longer than 16 characters scrolls through the display in a loop, and lower case is shown as upper case because the display has no lower-case
 letters. Umlauts work (Ä, Ö, Ü; ß becomes `SS`). Characters the display cannot show,
 including `#`, `$` and `%`, appear as `?`. The example
 config shows the grounds container level ("TRESTER 3/8") for 10 s after each brew, and

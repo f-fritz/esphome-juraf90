@@ -23,6 +23,7 @@ CONF_STRENGTH = "strength"
 CONF_GROUNDS_CONTAINER_PERCENT = "grounds_container_percent"
 CONF_GROUNDS_CONTAINER_CAPACITY = "grounds_container_capacity"
 CONF_COUNTERS_UPDATE_INTERVAL = "counters_update_interval"
+CONF_SCROLL_INTERVAL = "scroll_interval"
 
 jura_f90_ns = cg.esphome_ns.namespace("jura_f90")
 JuraF90 = jura_f90_ns.class_("JuraF90", cg.PollingComponent, uart.UARTDevice)
@@ -76,6 +77,10 @@ CONFIG_SCHEMA = (
             cv.Optional(
                 CONF_COUNTERS_UPDATE_INTERVAL, default="60s"
             ): cv.positive_time_period_milliseconds,
+            cv.Optional(CONF_SCROLL_INTERVAL, default="500ms"): cv.All(
+                cv.positive_time_period_milliseconds,
+                cv.Range(min=cv.TimePeriod(milliseconds=50)),
+            ),
             cv.Optional(CONF_LAST_RESPONSE): text_sensor.text_sensor_schema(
                 icon="mdi:console-line",
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -111,6 +116,7 @@ async def to_code(config):
 
     cg.add(var.set_counters_update_interval(config[CONF_COUNTERS_UPDATE_INTERVAL]))
     cg.add(var.set_grounds_container_capacity(config[CONF_GROUNDS_CONTAINER_CAPACITY]))
+    cg.add(var.set_scroll_interval(config[CONF_SCROLL_INTERVAL]))
 
     for index, name in enumerate(COUNTERS):
         if name in config:

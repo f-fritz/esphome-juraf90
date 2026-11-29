@@ -21,6 +21,10 @@ static const uint32_t RESPONSE_TIMEOUT_MS = 2000;
 static const size_t MAX_RESPONSE_LENGTH = 200;
 static const size_t MAX_QUEUE_LENGTH = 16;
 static const size_t DISPLAY_WIDTH = 16;
+// Spaces between the end of scrolling text and its start coming round again.
+static const size_t SCROLL_GAP = 4;
+// Pause while the start of scrolling text is shown.
+static const uint32_t SCROLL_HOLD_MS = 1500;
 
 static const char *const COUNTERS_COMMAND = "RT:00";
 static const char *const CUP_SETTINGS_COMMAND = "RR:74";
@@ -134,6 +138,7 @@ void JuraF90::dump_config() {
   }
   if (this->grounds_percent_sensor_ != nullptr)
     ESP_LOGCONFIG(TAG, "  Grounds container capacity: %u", this->grounds_capacity_);
+  ESP_LOGCONFIG(TAG, "  Scroll interval: %ums", (unsigned) this->scroll_interval_ms_);
   LOG_TEXT_SENSOR("  ", "Cup size", this->cup_size_sensor_);
   LOG_TEXT_SENSOR("  ", "Strength", this->strength_sensor_);
   LOG_TEXT_SENSOR("  ", "Last response", this->last_response_sensor_);
@@ -189,12 +194,12 @@ void JuraF90::send_command(const std::string &command) {
   this->queue_.push_back(command);
 }
 
-void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool centered) {
-  // The display does not clear unused positions, so always send all 16. Longer text
-  // is cut off. The display only has characters 0x20-0x5F (no lower case) and garbles
-  // the rest, so lower case is sent as upper case. It shows Ä Ö Ü where ASCII has
-  // # $ % (0x23-0x25), so umlauts are sent as those codes and # $ % themselves, like
-  // other characters it cannot show, become '?'. ß has no known code and becomes "SS".
+// Converts UTF-8 text to the display's character set and trims it. The display only
+// has characters 0x20-0x5F (no lower case) and garbles the rest, so lower case is sent
+// as upper case. It shows Ä Ö Ü where ASCII has # $ % (0x23-0x25), so umlauts are sent
+// as those codes and # $ % themselves, like other characters it cannot show, become
+// '?'. ß has no known code and becomes "SS".
+static std::string to_display_charset(const std::string &text) {
   std::string clean;
   for (size_t i = 0; i < text.size(); i++) {
     const auto c = static_cast<unsigned char>(text[i]);
@@ -223,26 +228,108 @@ void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool cent
     }  // 0x80-0xBF: continuation byte, already counted
   }
 
-  // Trim, cut to the display width, then centre.
   const size_t first = clean.find_first_not_of(' ');
-  clean = first == std::string::npos ? "" : clean.substr(first, clean.find_last_not_of(' ') - first + 1);
-  if (clean.size() > DISPLAY_WIDTH)
-    clean.resize(DISPLAY_WIDTH);
-  std::string padded = centered ? std::string((DISPLAY_WIDTH - clean.size()) / 2, ' ') + clean : clean;
-  padded.resize(DISPLAY_WIDTH, ' ');
+  if (first == std::string::npos)
+    return "";
+  return clean.substr(first, clean.find_last_not_of(' ') - first + 1);
+}
 
+void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool centered) {
+  const std::string converted = to_display_charset(text);
   this->cancel_timeout("restore_text");
-  this->send_command("DA:" + padded);
+  this->display_(converted, centered);
   if (duration_ms == 0) {
-    this->permanent_text_ = padded;
+    this->permanent_text_ = converted;
+    this->permanent_centered_ = centered;
     return;
   }
   this->set_timeout("restore_text", duration_ms, [this]() {
-    if (this->permanent_text_.empty())
-      this->send_command("DR:");
-    else
-      this->send_command("DA:" + this->permanent_text_);
+    if (this->permanent_text_.empty()) {
+      this->stop_scroll_();
+      this->queue_display_("DR:");
+    } else {
+      this->display_(this->permanent_text_, this->permanent_centered_);
+    }
   });
+}
+
+// Text that fits is shown once. Longer text scrolls in a loop: the 16-character window
+// moves one position every scroll interval, with a pause whenever the start is shown.
+void JuraF90::display_(const std::string &converted, bool centered) {
+  this->stop_scroll_();
+  if (converted.size() <= DISPLAY_WIDTH) {
+    std::string padded = centered ? std::string((DISPLAY_WIDTH - converted.size()) / 2, ' ') + converted : converted;
+    padded.resize(DISPLAY_WIDTH, ' ');
+    this->queue_display_("DA:" + padded);
+    return;
+  }
+  this->scroll_text_ = converted + std::string(SCROLL_GAP, ' ');
+  this->scroll_pos_ = 0;
+  this->scroll_hold_ = this->scroll_hold_steps_();
+  this->scroll_steps_ = 0;
+  this->scroll_skipped_ = 0;
+  this->scroll_frame_ms_total_ = 0;
+  this->scroll_frames_ = 0;
+  this->scrolling_ = true;
+  this->queue_display_("DA:" + this->scroll_window_());
+  this->set_interval("scroll", this->scroll_interval_ms_, [this]() { this->scroll_step_(); });
+}
+
+void JuraF90::scroll_step_() {
+  if (this->scroll_hold_ > 0) {
+    this->scroll_hold_--;
+    return;
+  }
+  this->scroll_pos_ = (this->scroll_pos_ + 1) % this->scroll_text_.size();
+  this->scroll_steps_++;
+  if (this->scroll_pos_ == 0) {
+    // One full pass: report how well the link keeps up, then pause at the start again.
+    ESP_LOGD(TAG, "Scroll at %ums: %u of %u steps skipped, one update takes ~%ums",
+             (unsigned) this->scroll_interval_ms_, (unsigned) this->scroll_skipped_, (unsigned) this->scroll_steps_,
+             (unsigned) (this->scroll_frames_ ? this->scroll_frame_ms_total_ / this->scroll_frames_ : 0));
+    this->scroll_steps_ = 0;
+    this->scroll_skipped_ = 0;
+    this->scroll_frame_ms_total_ = 0;
+    this->scroll_frames_ = 0;
+    this->scroll_hold_ = this->scroll_hold_steps_();
+  }
+  this->queue_display_("DA:" + this->scroll_window_());
+}
+
+std::string JuraF90::scroll_window_() const {
+  std::string window;
+  for (size_t i = 0; i < DISPLAY_WIDTH; i++)
+    window += this->scroll_text_[(this->scroll_pos_ + i) % this->scroll_text_.size()];
+  return window;
+}
+
+uint32_t JuraF90::scroll_hold_steps_() const {
+  return std::max<uint32_t>(1, SCROLL_HOLD_MS / std::max<uint32_t>(1, this->scroll_interval_ms_));
+}
+
+void JuraF90::stop_scroll_() {
+  if (!this->scrolling_)
+    return;
+  this->cancel_interval("scroll");
+  this->scrolling_ = false;
+}
+
+void JuraF90::set_scroll_interval(uint32_t ms) {
+  this->scroll_interval_ms_ = std::max<uint32_t>(ms, 50);
+  if (this->scrolling_) {
+    this->cancel_interval("scroll");
+    this->scroll_hold_ = this->scroll_hold_steps_();
+    this->set_interval("scroll", this->scroll_interval_ms_, [this]() { this->scroll_step_(); });
+  }
+}
+
+// Display updates share one slot instead of a queue: only the newest is sent, so a
+// scroll that is faster than the UART skips steps instead of building up a backlog,
+// and a clear can never be overtaken by an older update.
+void JuraF90::queue_display_(const std::string &command) {
+  if (!this->display_command_.empty() && this->scrolling_)
+    this->scroll_skipped_++;
+  this->display_command_ = command;
 }
 
 void JuraF90::show_charset(uint8_t first) {
@@ -255,19 +342,22 @@ void JuraF90::show_charset(uint8_t first) {
     chars += (c == 0x00 || c == '\r' || c == '\n') ? ' ' : static_cast<char>(c);
   }
   ESP_LOGI(TAG, "Showing characters 0x%02X-0x%02X", first, first + 15);
-  this->send_command("DA:" + chars);
+  this->stop_scroll_();
+  this->queue_display_("DA:" + chars);
 }
 
 void JuraF90::clear_text() {
   this->cancel_timeout("restore_text");
+  this->stop_scroll_();
   this->permanent_text_.clear();
-  this->send_command("DR:");
+  this->queue_display_("DR:");
 }
 
 void JuraF90::loop() {
   switch (this->state_) {
     case State::IDLE:
-      if ((!this->queue_.empty() || !this->poll_queue_.empty()) && millis() - this->last_finished_ms_ >= COMMAND_GAP_MS)
+      if ((!this->queue_.empty() || !this->display_command_.empty() || !this->poll_queue_.empty()) &&
+          millis() - this->last_finished_ms_ >= COMMAND_GAP_MS)
         this->start_next_command_();
       break;
     case State::SENDING:
@@ -280,10 +370,18 @@ void JuraF90::loop() {
 }
 
 void JuraF90::start_next_command_() {
+  // User commands first, then the display, then background polls.
   this->current_is_user_ = !this->queue_.empty();
-  auto &queue = this->current_is_user_ ? this->queue_ : this->poll_queue_;
-  this->current_command_ = queue.front();
-  queue.pop_front();
+  this->current_is_display_ = !this->current_is_user_ && !this->display_command_.empty();
+  if (this->current_is_display_) {
+    this->current_command_ = this->display_command_;
+    this->display_command_.clear();
+  } else {
+    auto &queue = this->current_is_user_ ? this->queue_ : this->poll_queue_;
+    this->current_command_ = queue.front();
+    queue.pop_front();
+  }
+  this->command_start_ms_ = millis();
 
   // Drop anything the machine sent unprompted.
   uint8_t discard;
@@ -360,8 +458,13 @@ void JuraF90::finish_command_() {
   // A button press usually changes the machine state: read it back soon.
   if (this->current_is_user_)
     this->poll_status_();
+  if (this->current_is_display_ && this->scrolling_) {
+    this->scroll_frame_ms_total_ += millis() - this->command_start_ms_ + COMMAND_GAP_MS;
+    this->scroll_frames_++;
+  }
   this->current_command_.clear();
   this->current_is_user_ = false;
+  this->current_is_display_ = false;
   this->last_finished_ms_ = millis();
   this->state_ = State::IDLE;
 }
@@ -373,14 +476,19 @@ void JuraF90::handle_response_(const std::string &command, const std::string &re
       this->last_response_sensor_->publish_state(printable(command) + " -> " + printable(response));
   }
 
+  // Only reads are parsed. Buttons and display commands answer "ok:", not an echo.
+  const bool is_counters = command == COUNTERS_COMMAND;
+  const bool is_register = command.rfind("RR:", 0) == 0;
+  if (!is_counters && !is_register)
+    return;
   if (!echo_matches(command, response)) {
     ESP_LOGW(TAG, "Unexpected response '%s' to '%s', discarding", printable(response).c_str(), printable(command).c_str());
     return;
   }
 
-  if (command == COUNTERS_COMMAND)
+  if (is_counters)
     this->parse_counters_(response);
-  else if (command.rfind("RR:", 0) == 0)
+  else
     this->parse_register_(command, response);
 }
 
