@@ -47,10 +47,51 @@ uart:
 jura_f90:
   id: jura
   uart_id: uart_bus
-  update_interval: 300s
+  update_interval: 10s           # status registers (RR:)
+  counters_update_interval: 60s  # counters page (RT:00)
   last_response:
     name: "Last response"
-    entity_category: diagnostic
+
+  # Status
+  power:
+    id: jura_power
+    name: "Power state"
+  tray_missing:
+    name: "Drip tray missing"
+  water_low:
+    name: "Water low"
+  refill_beans:
+    name: "Refill beans"
+  heated_up:
+    name: "Heated up"
+  requires_rinse_now:
+    name: "Rinse required"
+  requires_rinse_later:
+    name: "Rinse required soon"
+  rinsing:
+    name: "Rinsing"
+  lamps:
+    name: "Lamps"
+    disabled_by_default: true
+  cup_size:
+    id: jura_cup_size
+    name: "Selected cup size"
+    internal: true
+  strength:
+    id: jura_strength
+    name: "Selected strength"
+    internal: true
+
+  # Grounds container
+  grounds_container_level:
+    name: "Grounds container"
+  grounds_container_percent:
+    name: "Grounds container fill"
+  grounds_container_capacity: 8
+
+  # Counters
+  brews_since_cleaning:
+    name: "Brews since cleaning"
   cups_single:
     name: "Single cups"
   cups_double:
@@ -70,17 +111,46 @@ jura_f90:
   descalings:
     name: "Descalings"
 
-# The machine does not report its power state yet, so this switch is optimistic.
 switch:
   - platform: template
     name: "Power"
     icon: "mdi:coffee-maker"
-    optimistic: true
-    assumed_state: true
+    lambda: return id(jura_power).state;
     turn_on_action:
       - lambda: id(jura).send_command("AN:01");
     turn_off_action:
       - lambda: id(jura).send_command("AN:02");
+
+# Reflect the selection the machine will brew on "Start" (read from RR:74).
+select:
+  - platform: template
+    name: "Cup size"
+    icon: "mdi:cup"
+    options: ["Small", "Medium", "Large"]
+    update_interval: 1s
+    lambda: |-
+      const auto &v = id(jura_cup_size).state;
+      if (v.empty()) return {};
+      return v;
+    set_action:
+      - lambda: |-
+          if (x == "Small") id(jura).send_command("FA:0F");
+          else if (x == "Medium") id(jura).send_command("FA:0E");
+          else if (x == "Large") id(jura).send_command("FA:0D");
+  - platform: template
+    name: "Strength"
+    icon: "mdi:coffee"
+    options: ["Mild", "Normal", "Strong"]
+    update_interval: 1s
+    lambda: |-
+      const auto &v = id(jura_strength).state;
+      if (v.empty()) return {};
+      return v;
+    set_action:
+      - lambda: |-
+          if (x == "Mild") id(jura).send_command("FA:10");
+          else if (x == "Normal") id(jura).send_command("FA:11");
+          else if (x == "Strong") id(jura).send_command("FA:12");
 
 button:
   - platform: template
@@ -113,36 +183,6 @@ button:
     icon: "mdi:spoon-sugar"
     on_press:
       - lambda: id(jura).send_command("FA:0B");
-  - platform: template
-    name: "Size large"
-    icon: "mdi:size-l"
-    on_press:
-      - lambda: id(jura).send_command("FA:0D");
-  - platform: template
-    name: "Size medium"
-    icon: "mdi:size-m"
-    on_press:
-      - lambda: id(jura).send_command("FA:0E");
-  - platform: template
-    name: "Size small"
-    icon: "mdi:size-s"
-    on_press:
-      - lambda: id(jura).send_command("FA:0F");
-  - platform: template
-    name: "Strength mild"
-    icon: "mdi:signal-cellular-1"
-    on_press:
-      - lambda: id(jura).send_command("FA:10");
-  - platform: template
-    name: "Strength normal"
-    icon: "mdi:signal-cellular-2"
-    on_press:
-      - lambda: id(jura).send_command("FA:11");
-  - platform: template
-    name: "Strength strong"
-    icon: "mdi:signal-cellular-3"
-    on_press:
-      - lambda: id(jura).send_command("FA:12");
   - platform: template
     name: "Start"
     icon: "mdi:play"

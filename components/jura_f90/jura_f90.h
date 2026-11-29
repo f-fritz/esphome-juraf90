@@ -4,6 +4,7 @@
 #include <deque>
 #include <string>
 
+#include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/uart/uart.h"
@@ -12,7 +13,7 @@
 namespace esphome {
 namespace jura_f90 {
 
-// Counters read with RT:0000. Order must match COUNTERS in __init__.py.
+// Numeric fields of the RT:00 page. Order must match COUNTERS in __init__.py.
 enum Counter : uint8_t {
   COUNTER_CUPS_SINGLE = 0,
   COUNTER_CUPS_DOUBLE,
@@ -23,7 +24,23 @@ enum Counter : uint8_t {
   COUNTER_CUPS_POWDER,
   COUNTER_RINSES,
   COUNTER_CLEANINGS,
+  COUNTER_BREWS_SINCE_CLEANING,
+  COUNTER_GROUNDS_CONTAINER_LEVEL,
   COUNTER_COUNT,
+};
+
+// Status flags read from RR: registers. Order must match BINARY_SENSORS in __init__.py.
+enum Flag : uint8_t {
+  FLAG_POWER = 0,
+  FLAG_TRAY_MISSING,
+  FLAG_WATER_LOW,
+  FLAG_REFILL_BEANS,
+  FLAG_HEATED_UP,
+  FLAG_REQUIRES_RINSE_NOW,
+  FLAG_REQUIRES_RINSE_LATER,
+  FLAG_RINSING,
+  FLAG_LAMPS,
+  FLAG_COUNT,
 };
 
 class JuraF90 : public PollingComponent, public uart::UARTDevice {
@@ -38,13 +55,28 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
     if (index < COUNTER_COUNT)
       this->counter_sensors_[index] = sens;
   }
+  void set_flag_sensor(uint8_t index, binary_sensor::BinarySensor *sens) {
+    if (index < FLAG_COUNT)
+      this->flag_sensors_[index] = sens;
+  }
+  void set_grounds_container_percent_sensor(sensor::Sensor *sens) { this->grounds_percent_sensor_ = sens; }
+  void set_grounds_container_capacity(uint8_t capacity) { this->grounds_capacity_ = capacity; }
+  void set_cup_size_sensor(text_sensor::TextSensor *sens) { this->cup_size_sensor_ = sens; }
+  void set_strength_sensor(text_sensor::TextSensor *sens) { this->strength_sensor_ = sens; }
   void set_last_response_sensor(text_sensor::TextSensor *sens) { this->last_response_sensor_ = sens; }
+  void set_counters_update_interval(uint32_t ms) { this->counters_interval_ms_ = ms; }
 
   /// Queue a command such as "AN:01" or "FA:06". "\r\n" is appended automatically.
+  /// These run before any background polling, and their reply goes to last_response.
   void send_command(const std::string &command);
 
  protected:
   enum class State : uint8_t { IDLE, SENDING, WAITING };
+
+  void poll_counters_();
+  void poll_status_();
+  void queue_poll_(const std::string &command);
+  bool needs_counters_() const;
 
   void start_next_command_();
   void send_next_char_();
@@ -52,17 +84,29 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   void finish_command_();
   void handle_response_(const std::string &command, const std::string &response);
   void parse_counters_(const std::string &response);
+  void parse_register_(const std::string &command, const std::string &response);
 
   std::array<sensor::Sensor *, COUNTER_COUNT> counter_sensors_{};
+  std::array<binary_sensor::BinarySensor *, FLAG_COUNT> flag_sensors_{};
+  sensor::Sensor *grounds_percent_sensor_{nullptr};
+  uint8_t grounds_capacity_{8};
+  text_sensor::TextSensor *cup_size_sensor_{nullptr};
+  text_sensor::TextSensor *strength_sensor_{nullptr};
   text_sensor::TextSensor *last_response_sensor_{nullptr};
+  uint32_t counters_interval_ms_{60000};
+  bool counters_polled_{false};
 
+  // User commands always run before background polls.
   std::deque<std::string> queue_;
+  std::deque<std::string> poll_queue_;
   State state_{State::IDLE};
 
   std::string current_command_;
+  bool current_is_user_{false};
   std::string tx_buffer_;
   size_t tx_index_{0};
   uint32_t last_char_sent_ms_{0};
+  uint32_t last_finished_ms_{0};
 
   std::string rx_buffer_;
   uint8_t rx_char_{0};

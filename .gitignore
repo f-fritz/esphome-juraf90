@@ -8,6 +8,8 @@ secrets.yaml
 # Raw UART captures / logs from your own machine
 *.log
 *.csv
+*_log.txt
+*.dump
 captures/
 logs/
 dumps/
@@ -29,7 +31,12 @@ __pycache__/
 .venv/
 venv/
 
-# --- Editors / OS ---
+# ESPHome dashboard state (contains device keys)
+.device-builder*
+*.bin
+
+# --- Editors / OS / tools ---
+.claude/settings.local.json
 .vscode/
 .idea/
 .DS_Store

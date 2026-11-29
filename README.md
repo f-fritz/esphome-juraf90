@@ -9,8 +9,13 @@ Only the F90 is supported and tested. Other Jura models use other command codes.
 
 - Commands such as power on/off, rinse, one/two cups, hot water, powder coffee,
   cup size, strength and steamer preheat
-- Counters read with `RT:0000`: cups (single, double, S/M/L, powder), rinses,
-  cleanings and descalings
+- Machine status: power, heated up, rinse required (now / soon), rinsing, water low,
+  refill beans, drip tray missing
+- The cup size and strength that "Start" will brew, which the example config shows as
+  select entities
+- Grounds container fill level (brews since it was emptied, and a percentage)
+- Counters read with `RT:00`: cups (single, double, S/M/L, powder), rinses,
+  cleanings, descalings and brews since cleaning
 - A raw command entity and a "last response" sensor for protocol exploration
 - Non-blocking UART handling, so the ESP does not stall while waiting for the machine
 
@@ -39,7 +44,10 @@ uart:
 
 jura_f90:
   id: jura
-  update_interval: 300s
+  power:
+    name: "Power state"
+  water_low:
+    name: "Water low"
   cups_single:
     name: "Single cups"
 
@@ -56,11 +64,28 @@ and fill in your own values. That file is git-ignored.
 
 ### Configuration variables
 
-- **update_interval** (*optional*, default `300s`): how often counters are polled.
-- **last_response** (*optional*, text sensor): the last command and its reply.
-- **cups_single**, **cups_double**, **cups_small**, **cups_medium**, **cups_large**,
-  **cups_powder**, **rinses**, **cleanings**, **descalings** (*optional*, sensors):
-  counters from `RT:0000`.
+- **update_interval** (*optional*, default `10s`): how often the status registers are polled.
+- **counters_update_interval** (*optional*, default `60s`): how often `RT:00` is read.
+- **last_response** (*optional*, text sensor): the last command sent with
+  `send_command()` and its reply. Background polls do not update it.
+
+Status (*optional*, binary sensors): **power**, **heated_up**, **requires_rinse_now**,
+**requires_rinse_later**, **rinsing**, **water_low**, **refill_beans**, **tray_missing**,
+**lamps**.
+
+Selection (*optional*, text sensors): **cup_size** (`Small` / `Medium` / `Large`) and
+**strength** (`Mild` / `Normal` / `Strong`).
+
+Grounds container (*optional*, sensors): **grounds_container_level** (brews since emptied)
+and **grounds_container_percent**, computed from **grounds_container_capacity**
+(*optional*, default `8`).
+
+Counters (*optional*, sensors): **cups_single**, **cups_double**, **cups_small**,
+**cups_medium**, **cups_large**, **cups_powder**, **rinses**, **cleanings**,
+**descalings**, **brews_since_cleaning**.
+
+Commands from `send_command()` run before background polls, and the status is read
+again right after each one.
 
 The commands are listed in [docs/protocol.md](docs/protocol.md).
 

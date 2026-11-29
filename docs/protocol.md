@@ -53,23 +53,30 @@ command codes, and nothing here has been tested on them.
 | `FA:18` | Enter menu                      |
 | `FA:19` | Start                           |
 
-### Counters (`RT:0000`)
+### Counters (`RT:00`)
 
-`RT:0000` returns `rt:` followed by 16-bit words in hex. The first nine words are:
+`RT:00` returns `rt:` followed by 64 hex characters (32 bytes). Positions below
+count characters of the whole reply, so the first payload character is at 3.
 
-| Word | Hex chars | Meaning              |
-|------|-----------|----------------------|
-| 0    | 3–6       | Single cups          |
-| 1    | 7–10      | Double cups          |
-| 2    | 11–14     | Small cups           |
-| 3    | 15–18     | Medium cups          |
-| 4    | 19–22     | Large cups           |
-| 5    | 23–26     | Descalings (unsure)  |
-| 6    | 27–30     | Powder coffees       |
-| 7    | 31–34     | Rinses               |
-| 8    | 35–38     | Cleanings            |
+| Hex chars | Meaning                                   | Confidence |
+|-----------|-------------------------------------------|------------|
+| 3–6       | Single cups                               | known      |
+| 7–10      | Double cups                               | known      |
+| 11–14     | Small cups                                | confirmed on hardware |
+| 15–18     | Medium cups                               | known      |
+| 19–22     | Large cups                                | known      |
+| 23–26     | Descalings                                | unsure     |
+| 27–30     | Powder coffees                            | known      |
+| 31–34     | Rinses                                    | known      |
+| 35–38     | Cleanings                                 | known      |
+| 61–62     | Brews since the grounds container was emptied | one confirmed reset |
+| 65–66     | Brews since cleaning (same value as `RR:4A`) | likely  |
 
-`RT:00` … `RT:A0` read further 32-byte blocks. Changing settings (aroma,
+The lifetime counters never read 0 on a working machine, so the component treats a
+0 as a bad read and does not publish it. The grounds container holds about 8 brews
+before the machine asks to empty it.
+
+`RT:10` … `RT:A0` read further 32-byte blocks. Changing settings (aroma,
 temperature, language, cup volume) changes bytes in the `RT:20` and `RT:80`
 blocks. The exact fields are not mapped yet.
 
@@ -88,9 +95,32 @@ These are not confirmed well enough to be exposed as sensors yet.
 
 ### RAM / registers (`RR:xx`)
 
-`RR:00` … `RR:FE` (step 2) return one 16-bit word each (`rr:XXXX`). These
-words change with cup size, strength, ready state, rinse request, bean / water
-refill and the current brewing step. Mapping them to sensors is in progress.
+`RR:00` … `RR:FE` (step 2) return one 16-bit word each (`rr:XXXX`). The mappings
+below come from comparing labeled register dumps across many machine states,
+then checking on a real F90. "Bit n" counts from the least significant bit.
+
+| Register | Test             | Meaning                                         |
+|----------|------------------|-------------------------------------------------|
+| `RR:1A`  | `== 0010`        | Machine is on                                   |
+| `RR:0E`  | `== 0400`        | Drip tray missing (`0000` when inserted)        |
+| `RR:DA`  | `== 0024`        | Water tank needs refilling (`8024` when fine)   |
+| `RR:04`  | bit 2            | Refill beans                                    |
+| `RR:04`  | bit 7            | Rinse will be required soon                     |
+| `RR:04`  | bit 10           | Heated up and ready to brew                     |
+| `RR:30`  | `== 9000`        | "Rinse" prompt on the display                   |
+| `RR:30`  | bit 13           | Rinsing                                         |
+| `RR:66`  | bit 0            | Lamps (small sample, less certain)              |
+| `RR:74`  | bits 1 / 2 / 3   | Selected cup size: large / medium / small       |
+| `RR:74`  | bits 5 / 6 / 7   | Selected strength: mild / normal / strong       |
+
+`RR:04` packs several independent flags, so read single bits there and do not compare
+the whole word. `RR:30` has only been seen as `0000` (idle), `8000` (cold / heating),
+`9000` (rinse requested), `B000` (rinsing after the request) and `3000` (other rinses,
+including at power-off). `RR:74` is the selection the machine will brew when START is
+pressed.
+
+Not found yet: a clean "ready" bit (it looks like a combination of other states) and
+the current brewing step.
 
 ## Capturing data
 

@@ -1,5 +1,7 @@
 #include "jura_f90.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 
 #include "esphome/core/hal.h"
@@ -12,13 +14,49 @@ static const char *const TAG = "jura_f90";
 
 // The machine expects a pause between characters on the wire.
 static const uint32_t CHAR_DELAY_MS = 8;
+// Pause between two commands. Tested on hardware; shorter gaps were not tried.
+static const uint32_t COMMAND_GAP_MS = 250;
 static const uint32_t RESPONSE_TIMEOUT_MS = 2000;
 static const size_t MAX_RESPONSE_LENGTH = 200;
 static const size_t MAX_QUEUE_LENGTH = 16;
 
-static const char *const COUNTER_NAMES[COUNTER_COUNT] = {
-    "Cups single", "Cups double", "Cups small", "Cups medium", "Cups large",
-    "Descalings",  "Cups powder", "Rinses",     "Cleanings",
+static const char *const COUNTERS_COMMAND = "RT:00";
+static const char *const CUP_SETTINGS_COMMAND = "RR:74";
+
+// Position of each RT:00 field, in hex characters of the reply (after "rt:").
+struct CounterField {
+  const char *name;
+  uint8_t start;
+  uint8_t length;
+  // Lifetime counters never drop to 0, so a 0 is a bad read and is not published.
+  bool skip_zero;
+};
+static const CounterField COUNTER_FIELDS[COUNTER_COUNT] = {
+    {"Cups single", 3, 4, true},  {"Cups double", 7, 4, true},
+    {"Cups small", 11, 4, true},  {"Cups medium", 15, 4, true},
+    {"Cups large", 19, 4, true},  {"Descalings", 23, 4, true},
+    {"Cups powder", 27, 4, true}, {"Rinses", 31, 4, true},
+    {"Cleanings", 35, 4, true},   {"Brews since cleaning", 65, 2, false},
+    {"Grounds container level", 61, 2, false},
+};
+
+// How each status flag is read from its RR: register (a 16-bit word).
+struct FlagDef {
+  const char *name;
+  const char *command;
+  bool equals;     // true: register == value; false: bit `value` is set
+  uint16_t value;
+};
+static const FlagDef FLAG_DEFS[FLAG_COUNT] = {
+    {"Power", "RR:1A", true, 0x0010},
+    {"Tray missing", "RR:0E", true, 0x0400},
+    {"Water low", "RR:DA", true, 0x0024},
+    {"Refill beans", "RR:04", false, 2},
+    {"Heated up", "RR:04", false, 10},
+    {"Requires rinse now", "RR:30", true, 0x9000},
+    {"Requires rinse later", "RR:04", false, 7},
+    {"Rinsing", "RR:30", false, 13},
+    {"Lamps", "RR:66", false, 0},
 };
 
 // Each payload byte travels as four UART bytes. Every UART byte is 0xFF with
@@ -34,31 +72,94 @@ static void encode_char(uint8_t c, uint8_t out[4]) {
   }
 }
 
-void JuraF90::setup() {}
+// Parses exactly `length` hex characters at `start`. Returns false on any non-hex character.
+static bool parse_hex(const std::string &s, size_t start, size_t length, unsigned long &value) {
+  if (start + length > s.size())
+    return false;
+  const std::string part = s.substr(start, length);
+  if (!std::all_of(part.begin(), part.end(), [](char c) { return std::isxdigit(static_cast<unsigned char>(c)); }))
+    return false;
+  value = strtoul(part.c_str(), nullptr, 16);
+  return true;
+}
+
+// The reply must echo the command prefix in lower case ("RR:04" -> "rr:...").
+// A desynced or garbled read would otherwise be parsed as a bogus value.
+static bool echo_matches(const std::string &command, const std::string &response) {
+  const size_t colon = command.find(':');
+  if (colon == std::string::npos || response.size() <= colon)
+    return false;
+  for (size_t i = 0; i <= colon; i++) {
+    if (std::tolower(static_cast<unsigned char>(response[i])) != std::tolower(static_cast<unsigned char>(command[i])))
+      return false;
+  }
+  return true;
+}
+
+void JuraF90::setup() {
+  if (this->needs_counters_())
+    this->set_interval("counters", this->counters_interval_ms_, [this]() { this->poll_counters_(); });
+}
 
 void JuraF90::dump_config() {
   ESP_LOGCONFIG(TAG, "Jura F90:");
   LOG_UPDATE_INTERVAL(this);
+  ESP_LOGCONFIG(TAG, "  Counters update interval: %ums", (unsigned) this->counters_interval_ms_);
   for (uint8_t i = 0; i < COUNTER_COUNT; i++) {
     if (this->counter_sensors_[i] != nullptr)
-      ESP_LOGCONFIG(TAG, "  Counter: %s", COUNTER_NAMES[i]);
+      ESP_LOGCONFIG(TAG, "  Counter: %s", COUNTER_FIELDS[i].name);
   }
+  for (uint8_t i = 0; i < FLAG_COUNT; i++) {
+    if (this->flag_sensors_[i] != nullptr)
+      ESP_LOGCONFIG(TAG, "  Status: %s (%s)", FLAG_DEFS[i].name, FLAG_DEFS[i].command);
+  }
+  if (this->grounds_percent_sensor_ != nullptr)
+    ESP_LOGCONFIG(TAG, "  Grounds container capacity: %u", this->grounds_capacity_);
+  LOG_TEXT_SENSOR("  ", "Cup size", this->cup_size_sensor_);
+  LOG_TEXT_SENSOR("  ", "Strength", this->strength_sensor_);
   LOG_TEXT_SENSOR("  ", "Last response", this->last_response_sensor_);
 }
 
-void JuraF90::update() {
-  bool any_counter = false;
-  for (auto *s : this->counter_sensors_)
-    any_counter |= (s != nullptr);
-  if (!any_counter)
-    return;
-
-  // Don't pile up polls if the machine is not answering.
-  for (const auto &cmd : this->queue_) {
-    if (cmd == "RT:0000")
-      return;
+bool JuraF90::needs_counters_() const {
+  if (this->grounds_percent_sensor_ != nullptr)
+    return true;
+  for (auto *s : this->counter_sensors_) {
+    if (s != nullptr)
+      return true;
   }
-  this->send_command("RT:0000");
+  return false;
+}
+
+void JuraF90::update() {
+  this->poll_status_();
+  // Read the counters once right after boot instead of waiting a full interval.
+  if (!this->counters_polled_) {
+    this->counters_polled_ = true;
+    this->poll_counters_();
+  }
+}
+
+void JuraF90::poll_counters_() {
+  if (this->needs_counters_())
+    this->queue_poll_(COUNTERS_COMMAND);
+}
+
+void JuraF90::poll_status_() {
+  for (uint8_t i = 0; i < FLAG_COUNT; i++) {
+    if (this->flag_sensors_[i] != nullptr)
+      this->queue_poll_(FLAG_DEFS[i].command);
+  }
+  if (this->cup_size_sensor_ != nullptr || this->strength_sensor_ != nullptr)
+    this->queue_poll_(CUP_SETTINGS_COMMAND);
+}
+
+// Several sensors share one register, and a silent machine must not pile up polls.
+void JuraF90::queue_poll_(const std::string &command) {
+  if (std::find(this->poll_queue_.begin(), this->poll_queue_.end(), command) != this->poll_queue_.end())
+    return;
+  if (this->poll_queue_.size() >= MAX_QUEUE_LENGTH)
+    return;
+  this->poll_queue_.push_back(command);
 }
 
 void JuraF90::send_command(const std::string &command) {
@@ -72,7 +173,7 @@ void JuraF90::send_command(const std::string &command) {
 void JuraF90::loop() {
   switch (this->state_) {
     case State::IDLE:
-      if (!this->queue_.empty())
+      if ((!this->queue_.empty() || !this->poll_queue_.empty()) && millis() - this->last_finished_ms_ >= COMMAND_GAP_MS)
         this->start_next_command_();
       break;
     case State::SENDING:
@@ -85,8 +186,10 @@ void JuraF90::loop() {
 }
 
 void JuraF90::start_next_command_() {
-  this->current_command_ = this->queue_.front();
-  this->queue_.pop_front();
+  this->current_is_user_ = !this->queue_.empty();
+  auto &queue = this->current_is_user_ ? this->queue_ : this->poll_queue_;
+  this->current_command_ = queue.front();
+  queue.pop_front();
 
   // Drop anything the machine sent unprompted.
   uint8_t discard;
@@ -97,7 +200,7 @@ void JuraF90::start_next_command_() {
   this->tx_index_ = 0;
   this->last_char_sent_ms_ = millis() - CHAR_DELAY_MS;
   this->state_ = State::SENDING;
-  ESP_LOGD(TAG, "TX '%s'", this->current_command_.c_str());
+  ESP_LOGV(TAG, "TX '%s'", this->current_command_.c_str());
 }
 
 void JuraF90::send_next_char_() {
@@ -139,7 +242,7 @@ void JuraF90::read_response_() {
     const size_t len = this->rx_buffer_.size();
     if (len >= 2 && this->rx_buffer_[len - 2] == '\r' && this->rx_buffer_[len - 1] == '\n') {
       this->rx_buffer_.resize(len - 2);
-      ESP_LOGD(TAG, "RX '%s'", this->rx_buffer_.c_str());
+      ESP_LOGV(TAG, "RX '%s'", this->rx_buffer_.c_str());
       this->handle_response_(this->current_command_, this->rx_buffer_);
       this->finish_command_();
       return;
@@ -153,48 +256,96 @@ void JuraF90::read_response_() {
 
   if (millis() - this->wait_start_ms_ > RESPONSE_TIMEOUT_MS) {
     ESP_LOGW(TAG, "No response to '%s'", this->current_command_.c_str());
+    if (this->current_is_user_ && this->last_response_sensor_ != nullptr)
+      this->last_response_sensor_->publish_state(this->current_command_ + " -> (no response)");
     this->finish_command_();
   }
 }
 
 void JuraF90::finish_command_() {
+  // A button press usually changes the machine state: read it back soon.
+  if (this->current_is_user_)
+    this->poll_status_();
   this->current_command_.clear();
+  this->current_is_user_ = false;
+  this->last_finished_ms_ = millis();
   this->state_ = State::IDLE;
 }
 
 void JuraF90::handle_response_(const std::string &command, const std::string &response) {
-  if (this->last_response_sensor_ != nullptr)
-    this->last_response_sensor_->publish_state(command + " -> " + response);
+  if (this->current_is_user_) {
+    ESP_LOGD(TAG, "'%s' -> '%s'", command.c_str(), response.c_str());
+    if (this->last_response_sensor_ != nullptr)
+      this->last_response_sensor_->publish_state(command + " -> " + response);
+  }
 
-  if (response.rfind("rt:", 0) == 0)
-    this->parse_counters_(response);
-}
-
-// RT:0000 answers "rt:" followed by 16-bit hex words. The first nine words are
-// the counters, in the order of the Counter enum.
-void JuraF90::parse_counters_(const std::string &response) {
-  static const size_t PREFIX = 3;
-  static const size_t WORD = 4;
-  if (response.size() < PREFIX + WORD * COUNTER_COUNT) {
-    ESP_LOGW(TAG, "RT response too short (%u chars)", (unsigned) response.size());
+  if (!echo_matches(command, response)) {
+    ESP_LOGW(TAG, "Unexpected response '%s' to '%s', discarding", response.c_str(), command.c_str());
     return;
   }
 
+  if (command == COUNTERS_COMMAND)
+    this->parse_counters_(response);
+  else if (command.rfind("RR:", 0) == 0)
+    this->parse_register_(command, response);
+}
+
+// RT:00 answers "rt:" followed by 64 hex characters (32 bytes).
+void JuraF90::parse_counters_(const std::string &response) {
   // Parse everything first so a corrupted reply publishes nothing.
   std::array<unsigned long, COUNTER_COUNT> values{};
   for (uint8_t i = 0; i < COUNTER_COUNT; i++) {
-    const std::string word = response.substr(PREFIX + WORD * i, WORD);
-    char *end = nullptr;
-    values[i] = strtoul(word.c_str(), &end, 16);
-    if (end != word.c_str() + WORD) {
-      ESP_LOGW(TAG, "RT response has invalid hex '%s'", word.c_str());
+    const auto &field = COUNTER_FIELDS[i];
+    if (!parse_hex(response, field.start, field.length, values[i])) {
+      ESP_LOGW(TAG, "RT response invalid at %s: '%s'", field.name, response.c_str());
       return;
     }
   }
 
   for (uint8_t i = 0; i < COUNTER_COUNT; i++) {
-    if (this->counter_sensors_[i] != nullptr)
-      this->counter_sensors_[i]->publish_state(static_cast<float>(values[i]));
+    auto *sens = this->counter_sensors_[i];
+    if (sens == nullptr)
+      continue;
+    if (COUNTER_FIELDS[i].skip_zero && values[i] == 0) {
+      ESP_LOGW(TAG, "%s read as 0, ignoring", COUNTER_FIELDS[i].name);
+      continue;
+    }
+    sens->publish_state(static_cast<float>(values[i]));
+  }
+
+  if (this->grounds_percent_sensor_ != nullptr && this->grounds_capacity_ > 0) {
+    const float level = static_cast<float>(values[COUNTER_GROUNDS_CONTAINER_LEVEL]);
+    this->grounds_percent_sensor_->publish_state(std::min(100.0f, level * 100.0f / this->grounds_capacity_));
+  }
+}
+
+// RR:xx answers "rr:" followed by one 16-bit word in hex.
+void JuraF90::parse_register_(const std::string &command, const std::string &response) {
+  unsigned long value;
+  if (!parse_hex(response, 3, 4, value)) {
+    ESP_LOGW(TAG, "Invalid register response '%s' to '%s'", response.c_str(), command.c_str());
+    return;
+  }
+
+  for (uint8_t i = 0; i < FLAG_COUNT; i++) {
+    const auto &def = FLAG_DEFS[i];
+    auto *sens = this->flag_sensors_[i];
+    if (sens == nullptr || command != def.command)
+      continue;
+    sens->publish_state(def.equals ? value == def.value : ((value >> def.value) & 1) != 0);
+  }
+
+  // RR:74 one-hot encodes the selection that START will brew.
+  if (command == CUP_SETTINGS_COMMAND) {
+    if (this->cup_size_sensor_ != nullptr) {
+      const char *size = (value & (1 << 3)) ? "Small" : (value & (1 << 2)) ? "Medium" : (value & (1 << 1)) ? "Large" : "";
+      this->cup_size_sensor_->publish_state(size);
+    }
+    if (this->strength_sensor_ != nullptr) {
+      const char *strength =
+          (value & (1 << 5)) ? "Mild" : (value & (1 << 6)) ? "Normal" : (value & (1 << 7)) ? "Strong" : "";
+      this->strength_sensor_->publish_state(strength);
+    }
   }
 }
 
