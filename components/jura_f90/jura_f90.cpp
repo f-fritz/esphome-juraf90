@@ -59,7 +59,9 @@ struct FlagDef {
   uint16_t value;
 };
 static const FlagDef FLAG_DEFS[FLAG_COUNT] = {
-    {"Power", "RR:1A", true, 0x0010},
+    // Bit 4 only: other bits of RR:1A change briefly, e.g. while a cup size or
+    // strength button is shown, which made an exact match read "off".
+    {"Power", "RR:1A", false, 4},
     {"Tray missing", "RR:0E", true, 0x0400},
     {"Water low", "RR:DA", true, 0x0024},
     {"Refill beans", "RR:04", false, 2},

@@ -155,7 +155,7 @@ then checking on a real F90. "Bit n" counts from the least significant bit.
 
 | Register | Test             | Meaning                                         |
 |----------|------------------|-------------------------------------------------|
-| `RR:1A`  | `== 0010`        | Machine is on                                   |
+| `RR:1A`  | bit 4            | Machine is on (`0010` when idle; other bits change briefly) |
 | `RR:0E`  | `== 0400`        | Drip tray missing (`0000` when inserted)        |
 | `RR:DA`  | `== 0024`        | Water tank needs refilling (`8024` when fine)   |
 | `RR:04`  | bit 2            | Refill beans                                    |
