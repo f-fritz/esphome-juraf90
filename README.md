@@ -41,7 +41,7 @@ If nothing comes back, swap TX and RX.
 
 ```yaml
 external_components:
-  - source: github://f-fritz/esphome-juraf90@v0.1.0  # or @main for the latest
+  - source: github://f-fritz/esphome-juraf90@v0.1.1  # or @main for the latest
     components: [jura_f90]
 
 uart:
