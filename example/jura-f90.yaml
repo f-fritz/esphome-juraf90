@@ -88,7 +88,7 @@ jura_f90:
   grounds_container_level:
     id: jura_grounds_level
     name: "Grounds container"
-    # The level goes up by one per brew: show it on the display, e.g. "TRESTER 3 VON 8".
+    # The level goes up by one per brew: show it on the display as a bar graph.
     on_value:
       then:
         - lambda: |-
@@ -122,7 +122,8 @@ jura_f90:
   descalings:
     name: "Descalings"
 
-# Shows the grounds container level for 10 s, then restores the display.
+# Shows the grounds container level for 10 s as "TRESTER ███_____" (3 of 8),
+# then restores the display.
 script:
   - id: show_grounds_level
     mode: restart
@@ -133,7 +134,7 @@ script:
           if (std::isnan(level))
             id(jura).show_text(str_sprintf("TRESTER ? VON %d", capacity), 10000);
           else
-            id(jura).show_text(str_sprintf("TRESTER %d VON %d", (int) level, capacity), 10000);
+            id(jura).show_bar("TRESTER", level, capacity, 10000);
 
 # Display character test: page 1 shows codes 0x10-0x1F on the display, page 5
 # shows 0x50-0x5F, and so on. Codes 0x00, CR and LF are shown as a space.

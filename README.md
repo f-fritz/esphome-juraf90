@@ -99,7 +99,9 @@ text longer than 16 characters scrolls through the display in a loop, and lower 
 letters. Umlauts work (Ä, Ö, Ü; ß becomes `SS`), and so do `°`, `*`, `%`, `_` and quotes.
 Characters the display cannot show, such as `/`, `!`, `#` and `&`, appear as `?`; the
 full character table is in [docs/protocol.md](docs/protocol.md#character-set). The example
-config shows the grounds container level ("TRESTER 3 VON 8") for 10 s after each brew, and
+`id(jura).show_bar("TRESTER", 3, 8, 10000);` shows a label with a bar graph in the rest
+of the display ("TRESTER ███_____"). The example
+config shows the grounds container level as such a bar for 10 s after each brew, and
 has a "Show grounds level" button that does the same on demand.
 
 Commands from `send_command()` run before background polls, and the status is read

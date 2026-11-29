@@ -79,6 +79,9 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// Text is trimmed and upper-cased. Up to 16 characters are shown centred (unless
   /// centered is false); longer text scrolls. Umlauts are supported; ß becomes "SS".
   void show_text(const std::string &text, uint32_t duration_ms = 0, bool centered = true);
+  /// Show a label and a bar graph filling the rest of the display, e.g. "TRESTER ███_____"
+  /// for value 3 of max 8. duration_ms works as for show_text().
+  void show_bar(const std::string &label, float value, float max, uint32_t duration_ms = 0);
   /// Show the 16 raw character codes first .. first+15 (0x00-0x5F only), to find out
   /// what the display draws for each byte. Stays until clear_text().
   void show_charset(uint8_t first);
@@ -103,6 +106,7 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   void parse_counters_(const std::string &response);
   void parse_register_(const std::string &command, const std::string &response);
 
+  void show_converted_(const std::string &converted, uint32_t duration_ms, bool centered);
   void display_(const std::string &converted, bool centered);
   void queue_display_(const std::string &command);
   void scroll_step_();

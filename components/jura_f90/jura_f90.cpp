@@ -273,7 +273,29 @@ static std::string to_display_charset(const std::string &text) {
 }
 
 void JuraF90::show_text(const std::string &text, uint32_t duration_ms, bool centered) {
-  const std::string converted = to_display_charset(text);
+  this->show_converted_(to_display_charset(text), duration_ms, centered);
+}
+
+// "LABEL ███_____": full cells are the filled box, empty cells the underscore (a
+// baseline). The bar takes the width left after the label and a space.
+void JuraF90::show_bar(const std::string &label, float value, float max, uint32_t duration_ms) {
+  std::string text = to_display_charset(label);
+  if (text.size() > DISPLAY_WIDTH - 2)
+    text.resize(DISPLAY_WIDTH - 2);
+  if (!text.empty())
+    text += ' ';
+  const size_t cells = DISPLAY_WIDTH - text.size();
+  size_t filled = 0;
+  if (max > 0 && value > 0) {
+    const float ratio = std::min(1.0f, value / max);
+    filled = std::min(cells, static_cast<size_t>(ratio * cells + 0.5f));
+  }
+  text += std::string(filled, CODE_BLOCK);
+  text += std::string(cells - filled, CODE_UNDERSCORE);
+  this->show_converted_(text, duration_ms, false);
+}
+
+void JuraF90::show_converted_(const std::string &converted, uint32_t duration_ms, bool centered) {
   this->cancel_timeout("restore_text");
   this->display_(converted, centered);
   if (duration_ms == 0) {

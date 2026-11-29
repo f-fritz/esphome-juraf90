@@ -124,7 +124,9 @@ and `: ; < = > ? @` are ASCII; the rest differs:
 
 There is no `/`, `!`, `#`, `$`, `&`, `(`, `)`, `[`, `]` or `ß`. `show_text()` sends `ß`
 as `SS`, `(` `)` and quotes as the raised strokes, and everything it cannot show as `?`.
-The `0x5B`–`0x5F` pieces look like the parts of a progress bar.
+The `0x5B`–`0x5F` pieces look like a narrow block sliding along a baseline, perhaps an
+activity animation. `show_bar()` draws bar graphs with the filled box (`0x22`) for full
+cells and `_` (`0x21`) for empty ones instead.
 
 ### Input status (`IC:`)
 
