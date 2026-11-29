@@ -172,6 +172,14 @@ the current brewing step.
 
 ## Capturing data
 
-Use the `Raw command` text entity of the example config and watch `Last response`
-or the ESPHome logs. Keep raw captures on your machine. The repo's `.gitignore`
+For a single command, use the `Raw command` text entity of the example config and
+watch `Last response` or the ESPHome logs.
+
+For more than that, use the [Jura console](../tools/jura-console/README.md) sketch
+on a spare ESP. It sends commands typed into a serial terminal, dumps all `RR:` and
+`RT:` registers, shows which bits changed since the last dump, and puts your notes
+into the same log. Most mappings in this file were found that way: dump, change one
+thing on the machine, diff.
+
+Keep raw captures on your machine. The repo's `.gitignore`
 and pre-commit hook stop `*.log`, `*.csv` and notebooks from being committed.
