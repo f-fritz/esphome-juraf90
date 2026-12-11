@@ -267,12 +267,12 @@ function coffeeCount(key) {
 // "Today" without a clock on the ESP: this browser remembers the counters it saw last
 // (localStorage, never sent anywhere). On the first view of a new day, those become the
 // day's starting point, so today = now - last values seen before today.
-const TODAY_KEY = 'jura-f90-today';
+const TODAY_STORAGE = 'jura-f90-today';
 function todayCounts() {
   const day = new Date().toLocaleDateString('sv'); // YYYY-MM-DD in local time
   let saved = {};
   try {
-    saved = JSON.parse(localStorage.getItem(TODAY_KEY)) || {};
+    saved = JSON.parse(localStorage.getItem(TODAY_STORAGE)) || {};
   } catch (e) {}
   if (saved.day !== day) saved = { day, base: { ...saved.last }, last: { ...saved.last } };
   const result = {};
@@ -285,7 +285,7 @@ function todayCounts() {
     result[key] = v - saved.base[key];
   }
   try {
-    localStorage.setItem(TODAY_KEY, JSON.stringify(saved));
+    localStorage.setItem(TODAY_STORAGE, JSON.stringify(saved));
   } catch (e) {}
   return result;
 }

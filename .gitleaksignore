@@ -1,0 +1,3 @@
+# False positives, by gitleaks fingerprint (commit:file:rule:line).
+# The localStorage item name of the web page's "today" counters, not a secret.
+b00e4eecddcdda3b7a7fcf497073ec9d3b2383c7:components/jura_f90/web/jura-f90.js:generic-api-key:270
