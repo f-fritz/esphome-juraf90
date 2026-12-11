@@ -163,15 +163,18 @@ switch:
       - lambda: id(jura).send_command("AN:02");
 
 # Reflect the selection the machine will brew on "Start" (read from RR:74).
+# The lambda only returns a value when it changed, so the selects do not republish
+# (and log) the same option every second.
 select:
   - platform: template
+    id: jura_cup_size_select
     name: "Cup size"
     icon: "mdi:cup"
     options: ["Small", "Medium", "Large"]
     update_interval: 1s
     lambda: |-
       const auto &v = id(jura_cup_size).state;
-      if (v.empty()) return {};
+      if (v.empty() || id(jura_cup_size_select).current_option() == v) return {};
       return v;
     set_action:
       - lambda: |-
@@ -179,13 +182,14 @@ select:
           else if (x == "Medium") id(jura).send_command("FA:0E");
           else if (x == "Large") id(jura).send_command("FA:0D");
   - platform: template
+    id: jura_strength_select
     name: "Strength"
     icon: "mdi:coffee"
     options: ["Mild", "Normal", "Strong"]
     update_interval: 1s
     lambda: |-
       const auto &v = id(jura_strength).state;
-      if (v.empty()) return {};
+      if (v.empty() || id(jura_strength_select).current_option() == v) return {};
       return v;
     set_action:
       - lambda: |-
