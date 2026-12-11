@@ -42,7 +42,7 @@ If nothing comes back, swap TX and RX.
 
 ```yaml
 external_components:
-  - source: github://f-fritz/esphome-juraf90@v0.2.1  # or @main for the latest
+  - source: github://f-fritz/esphome-juraf90@v0.2.2  # or @main for the latest
     components: [jura_f90]
 
 uart:
@@ -163,7 +163,9 @@ single, double, powder, small, medium, large), each for today and in total. "Tod
 counted by the browser itself (in its local storage), so the ESP needs no clock. It
 counts from the values the browser saw last before today, so on a browser that is
 rarely open, coffees made since its last visit count towards the day it is opened
-again. `/simple` is a simpler view, not access control: anyone on it can still open `/`.
+again; "Heute auf 0 setzen" under the counters starts today from the current values. The
+total is the sum of all six counters: the size buttons, the single and double shortcuts
+and powder each count on their own. `/simple` is a simpler view, not access control: anyone on it can still open `/`.
 
 ### Home Assistant blueprints
 
@@ -200,18 +202,18 @@ have. Load them from GitHub, with the same `ref` as `external_components`:
 
 ```yaml
 external_components:
-  - source: github://f-fritz/esphome-juraf90@v0.2.1
+  - source: github://f-fritz/esphome-juraf90@v0.2.2
     components: [jura_f90]
 
 packages:
   discovery:
     url: https://github.com/f-fritz/esphome-juraf90
     files: [example/discovery.yaml]
-    ref: v0.2.1
+    ref: v0.2.2
   webpage:
     url: https://github.com/f-fritz/esphome-juraf90
     files: [example/webpage.yaml]
-    ref: v0.2.1
+    ref: v0.2.2
 ```
 
 If the component and the packages come from different versions, ESPHome rejects options

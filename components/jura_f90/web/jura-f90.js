@@ -200,7 +200,8 @@ function build() {
             <small>gesamt <span data-num="${key}">–</span></small></div>`,
       ).join('')}</div>
       <p class="hint">„Heute“ zählt dieser Browser selbst. Was seit dem letzten Öffnen der Seite
-        bezogen wurde, zählt zu dem Tag, an dem die Seite wieder geöffnet wird.</p>
+        bezogen wurde, zählt zu dem Tag, an dem die Seite wieder geöffnet wird.
+        <button class="link" type="button" data-reset-today>Heute auf 0 setzen</button></p>
     </section>` : `<section class="card wide">
       <h2>Statistik</h2>
       <div class="stats">
@@ -228,6 +229,9 @@ function build() {
       send('select', select, 'set', { option: el.dataset.option }, el);
     }),
   );
+  document.querySelector('[data-reset-today]')?.addEventListener('click', () => {
+    if (confirm('Die Zähler für heute auf 0 setzen?')) resetToday();
+  });
   document.querySelector('[data-power]').addEventListener('click', (e) =>
     send('switch', N.power, on(N.powerState) ? 'turn_off' : 'turn_on', null, e.currentTarget),
   );
@@ -257,12 +261,15 @@ function split(key, title, parts) {
       .join('')}</div>`;
 }
 
-// Total coffees: single + double + powder, as the machine counts brews.
+// Total coffees: every button counts separately (small, medium, large, the single and double
+// shortcuts and powder), so the total is the sum of all six.
 function coffeeCount(key) {
   if (key !== 'total') return num(key);
-  const parts = [N.single, N.double, N.powder].map(num);
-  return parts.some((v) => v !== null) ? parts.reduce((s, v) => s + (v || 0), 0) : null;
+  return sum(TOTAL_PARTS.map(num));
 }
+const TOTAL_PARTS = [N.small, N.medium, N.large, N.single, N.double, N.powder];
+// Only once every part is known: the counters arrive one by one after the page loads.
+const sum = (parts) => (parts.every((v) => v !== null && v !== undefined) ? parts.reduce((s, v) => s + v, 0) : null);
 
 // "Today" without a clock on the ESP: this browser remembers the counters it saw last
 // (localStorage, never sent anywhere). On the first view of a new day, those become the
@@ -276,18 +283,37 @@ function todayCounts() {
   } catch (e) {}
   if (saved.day !== day) saved = { day, base: { ...saved.last }, last: { ...saved.last } };
   const result = {};
-  for (const [key] of COFFEES) {
-    const v = coffeeCount(key);
+  for (const key of TOTAL_PARTS) {
+    const v = num(key);
     if (v === null) continue;
     // A counter can't go down; if it did (another machine, a reset), start over.
     if (!(key in saved.base) || v < saved.base[key]) saved.base[key] = v;
     saved.last[key] = v;
     result[key] = v - saved.base[key];
   }
+  // The total is the sum of today's parts, never stored itself.
+  const total = sum(TOTAL_PARTS.map((key) => result[key]));
+  if (total !== null) result.total = total;
+  delete saved.base.total;
+  delete saved.last.total;
   try {
     localStorage.setItem(TODAY_STORAGE, JSON.stringify(saved));
   } catch (e) {}
   return result;
+}
+
+// Start today from the current counters, e.g. when the page wasn't open at the end of yesterday.
+function resetToday() {
+  const now = {};
+  for (const key of TOTAL_PARTS) {
+    const v = num(key);
+    if (v !== null) now[key] = v;
+  }
+  const day = new Date().toLocaleDateString('sv');
+  try {
+    localStorage.setItem(TODAY_STORAGE, JSON.stringify({ day, base: now, last: { ...now } }));
+  } catch (e) {}
+  scheduleRender();
 }
 
 function render() {

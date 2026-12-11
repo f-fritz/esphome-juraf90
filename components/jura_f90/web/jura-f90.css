@@ -181,6 +181,7 @@ svg { width: 1.4em; height: 1.4em; flex: none; }
 .coffees small span { font-size: inherit; font-variant-numeric: tabular-nums; }
 .coffees .total { background: var(--accent-soft); }
 .hint { color: var(--muted); font-size: .85rem; margin: 18px 0 0; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .split { margin-bottom: 18px; }
 .split:last-child { margin-bottom: 0; }
 .split .bars { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--bg); margin: 8px 0; }
