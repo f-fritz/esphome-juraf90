@@ -10,7 +10,6 @@ const N = {
   heated: 'Heated up',
   rinseNow: 'Rinse required now',
   rinseLater: 'Rinse due at power-off',
-  rinsing: 'Rinsing',
   water: 'Water low',
   beans: 'Refill beans',
   tray: 'Drip tray missing',
@@ -245,21 +244,19 @@ function render() {
   const groundsFull = brews !== null && brews >= capacity;
   const [text, kind, ic] = !powered
     ? ['Aus', '', 'power']
-    : on(N.rinsing)
-      ? ['Spült …', 'busy', 'rinse']
-      : on(N.rinseNow)
-        ? ['Bitte spülen', 'warn', 'rinse']
-        : !on(N.heated)
-          ? ['Heizt auf …', 'busy', 'heat']
-          : on(N.water)
-            ? ['Wasser füllen', 'warn', 'water']
-            : on(N.tray)
-              ? ['Schale fehlt', 'warn', 'tray']
-              : on(N.beans)
-                ? ['Bohnen füllen', 'warn', 'bean']
-                : groundsFull
-                  ? ['Trester leeren', 'warn', 'trash']
-                  : ['Bereit', 'ok', 'cup'];
+    : on(N.rinseNow)
+      ? ['Bitte spülen', 'warn', 'rinse']
+      : !on(N.heated)
+        ? ['Heizt auf …', 'busy', 'heat']
+        : on(N.water)
+          ? ['Wasser füllen', 'warn', 'water']
+          : on(N.tray)
+            ? ['Schale fehlt', 'warn', 'tray']
+            : on(N.beans)
+              ? ['Bohnen füllen', 'warn', 'bean']
+              : groundsFull
+                ? ['Trester leeren', 'warn', 'trash']
+                : ['Bereit', 'ok', 'cup'];
   pill.className = `pill ${kind}`;
   pill.innerHTML = `${icon(ic)}${text}`;
 
@@ -278,13 +275,11 @@ function render() {
     on(N.water) ? badge('water', 'Füllen', 'warn') : badge('water', 'OK', 'ok');
     on(N.beans) ? badge('beans', 'Füllen', 'warn') : badge('beans', 'OK', 'ok');
     on(N.tray) ? badge('tray', 'Fehlt', 'warn') : badge('tray', 'OK', 'ok');
-    on(N.rinsing)
-      ? badge('rinse', 'Läuft')
-      : on(N.rinseNow)
-        ? badge('rinse', 'Jetzt nötig', 'warn')
-        : on(N.rinseLater)
-          ? badge('rinse', 'Beim Ausschalten')
-          : badge('rinse', 'OK', 'ok');
+    on(N.rinseNow)
+      ? badge('rinse', 'Jetzt nötig', 'warn')
+      : on(N.rinseLater)
+        ? badge('rinse', 'Beim Ausschalten')
+        : badge('rinse', 'OK', 'ok');
   }
 
   // Grounds gauge

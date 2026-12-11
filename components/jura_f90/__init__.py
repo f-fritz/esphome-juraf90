@@ -10,7 +10,6 @@ from esphome.const import (
     DEVICE_CLASS_HEAT,
     DEVICE_CLASS_POWER,
     DEVICE_CLASS_PROBLEM,
-    DEVICE_CLASS_RUNNING,
     ENTITY_CATEGORY_DIAGNOSTIC,
     STATE_CLASS_MEASUREMENT,
     STATE_CLASS_TOTAL_INCREASING,
@@ -76,15 +75,7 @@ BINARY_SENSORS = {
     "heated_up": binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_HEAT),
     "requires_rinse_now": binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_PROBLEM),
     "requires_rinse_later": binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_PROBLEM),
-    "rinsing": binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_RUNNING),
     "lamps": binary_sensor.binary_sensor_schema(icon="mdi:lightbulb-outline"),
-    # Experimental: candidates for "brew group not initialised", not confirmed yet.
-    "brew_group_guess_1c": binary_sensor.binary_sensor_schema(
-        icon="mdi:help-rhombus-outline", entity_category=ENTITY_CATEGORY_DIAGNOSTIC
-    ),
-    "brew_group_guess_5a": binary_sensor.binary_sensor_schema(
-        icon="mdi:help-rhombus-outline", entity_category=ENTITY_CATEGORY_DIAGNOSTIC
-    ),
 }
 
 CONFIG_SCHEMA = (

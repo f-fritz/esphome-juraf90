@@ -81,8 +81,6 @@ jura_f90:
     name: "Rinse required now"
   requires_rinse_later:      # it has been used and will rinse when switched off
     name: "Rinse due at power-off"
-  rinsing:
-    name: "Rinsing"
   lamps:
     name: "Lamps"
     disabled_by_default: true

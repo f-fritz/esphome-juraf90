@@ -162,7 +162,7 @@ then checking on a real F90. "Bit n" counts from the least significant bit.
 | `RR:04`  | bit 7            | Used since the last rinse: rinses at power-off  |
 | `RR:04`  | bit 10           | Heated up and ready to brew                     |
 | `RR:30`  | `== 9000`        | "Rinse" prompt on the display, e.g. after heating up |
-| `RR:30`  | bit 13           | Rinsing                                         |
+| `RR:30`  | bit 13           | Rinsing (too short to catch with 10 s polling)  |
 | `RR:66`  | bit 0            | Lamps (small sample, less certain)              |
 | `RR:74`  | bits 1 / 2 / 3   | Selected cup size: large / medium / small       |
 | `RR:74`  | bits 5 / 6 / 7   | Selected strength: mild / normal / strong       |
@@ -178,20 +178,18 @@ pressed.
 Sometimes, after power-on and the rinse, the first brew only re-initialises the brew
 group: the counters go up, but no coffee comes out, and it can take one or two more
 tries. It may happen only while the ESP is connected and polling, but that is not
-confirmed. One capture went from that state, through a rinse that fixed it, to a
-normal coffee. These two bits went from set to cleared with the rinse and stayed
-cleared through the coffee:
+confirmed.
 
-| Register | Bit | Bad boot | After rinse / coffee |
-|----------|-----|----------|----------------------|
-| `RR:1C`  | 3   | `0009`   | `0001`               |
-| `RR:5A`  | 8   | `0300`   | `0200`               |
+No register for it has been found. Two bits looked like candidates, but both track
+rinsing instead: they are set after power-on, also when the brew group is fine, and
+a rinse clears them.
 
-The rinse also changed many measurement-like registers, so this is a guess. A later
-dump of a correctly initialised machine (after several rinses) read `RR:1C = 0009`
-and `RR:5A = 0100`, so both bits were set there too, which speaks against both. The
-`brew_group_guess_1c` and `brew_group_guess_5a` binary sensors expose both bits, so
-they can be compared with what the machine actually does.
+| Register | Bit | After power-on | After a rinse |
+|----------|-----|----------------|---------------|
+| `RR:1C`  | 3   | set (`0009`)   | cleared (`0001`) |
+| `RR:5A`  | 8   | set (`0300`)   | cleared (`0200` / `0000`); seen toggling in between |
+
+`RR:1C` bit 3 may mean "not rinsed since power-on", but that is not confirmed either.
 
 Not found yet: a clean "ready" bit (it looks like a combination of other states) and
 the current brewing step.

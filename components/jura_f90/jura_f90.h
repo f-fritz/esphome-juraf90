@@ -43,15 +43,12 @@ enum Flag : uint8_t {
   FLAG_HEATED_UP,
   FLAG_REQUIRES_RINSE_NOW,
   FLAG_REQUIRES_RINSE_LATER,
-  FLAG_RINSING,
   FLAG_LAMPS,
-  FLAG_BREW_GROUP_GUESS_1C,
-  FLAG_BREW_GROUP_GUESS_5A,
   FLAG_COUNT,
 };
 
 #ifdef USE_JURA_F90_WEB_PAGE
-// Serves the gzipped page from components/jura_f90/web at "/". It is registered before
+// Serves the gzipped page from components/jura_f90/web at "/" and "/simple". It is registered before
 // web_server's own handler, so it takes "/" over; /events and the REST API stay with
 // web_server, and its authentication applies here too.
 class WebPageHandler : public AsyncWebHandler {

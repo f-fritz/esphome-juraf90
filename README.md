@@ -11,7 +11,7 @@ Only the F90 is supported and tested. Other Jura models use other command codes.
 - Commands such as power on/off, rinse, one/two cups, hot water, powder coffee,
   cup size, strength and steamer preheat
 - Machine status: power, heated up, rinse required now (e.g. after heating up), rinse
-  due at power-off (after the machine has been used), rinsing, water low, refill beans,
+  due at power-off (after the machine has been used), water low, refill beans,
   drip tray missing
 - The cup size and strength that "Start" will brew, which the example config shows as
   select entities
@@ -90,10 +90,8 @@ and fill in your own values. That file is git-ignored.
 
 Status (*optional*, binary sensors): **power**, **heated_up**, **requires_rinse_now**
 (the machine asks for a rinse now, e.g. after heating up), **requires_rinse_later** (it
-has been used and will rinse when switched off), **rinsing**, **water_low**,
-**refill_beans**, **tray_missing**, **lamps**.
-**brew_group_guess_1c** and **brew_group_guess_5a** are experimental: two unconfirmed
-candidates for "brew group not initialised" (see [docs/protocol.md](docs/protocol.md)).
+has been used and will rinse when switched off), **water_low**, **refill_beans**,
+**tray_missing**, **lamps**.
 
 Selection (*optional*, text sensors): **cup_size** (`Small` / `Medium` / `Large`) and
 **strength** (`Mild` / `Normal` / `Strong`).

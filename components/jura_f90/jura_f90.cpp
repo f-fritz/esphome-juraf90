@@ -70,13 +70,7 @@ static const FlagDef FLAG_DEFS[FLAG_COUNT] = {
     {"Heated up", "RR:04", false, 10},
     {"Requires rinse now", "RR:30", true, 0x9000},
     {"Requires rinse later", "RR:04", false, 7},
-    {"Rinsing", "RR:30", false, 13},
     {"Lamps", "RR:66", false, 0},
-    // Unconfirmed guesses for "brew group not initialised": both bits were set after
-    // a boot where the first brew only re-initialised the group, and cleared after a
-    // rinse fixed it. See the brew group section in docs/protocol.md.
-    {"Brew group guess (RR:1C bit 3)", "RR:1C", false, 3},
-    {"Brew group guess (RR:5A bit 8)", "RR:5A", false, 8},
 };
 
 // Each payload byte travels as four UART bytes. Every UART byte is 0xFF with
