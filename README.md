@@ -42,7 +42,7 @@ If nothing comes back, swap TX and RX.
 
 ```yaml
 external_components:
-  - source: github://f-fritz/esphome-juraf90@v0.2.0  # or @main for the latest
+  - source: github://f-fritz/esphome-juraf90@v0.2.1  # or @main for the latest
     components: [jura_f90]
 
 uart:
@@ -200,18 +200,18 @@ have. Load them from GitHub, with the same `ref` as `external_components`:
 
 ```yaml
 external_components:
-  - source: github://f-fritz/esphome-juraf90@v0.2.0
+  - source: github://f-fritz/esphome-juraf90@v0.2.1
     components: [jura_f90]
 
 packages:
   discovery:
     url: https://github.com/f-fritz/esphome-juraf90
     files: [example/discovery.yaml]
-    ref: v0.2.0
+    ref: v0.2.1
   webpage:
     url: https://github.com/f-fritz/esphome-juraf90
     files: [example/webpage.yaml]
-    ref: v0.2.0
+    ref: v0.2.1
 ```
 
 If the component and the packages come from different versions, ESPHome rejects options
