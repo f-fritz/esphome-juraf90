@@ -87,7 +87,8 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   void set_last_response_sensor(text_sensor::TextSensor *sens) { this->last_response_sensor_ = sens; }
   void set_counters_update_interval(uint32_t ms) { this->counters_interval_ms_ = ms; }
   /// While the machine is off, heating up or rinsing (RR:30 != 0000), poll only RR:1A and
-  /// RR:30, to find out whether polling disturbs the brew group's start-up.
+  /// RR:30, to find out whether polling disturbs the brew group's start-up. The counters
+  /// are still read once each time the machine is found off (e.g. after the ESP boots).
   void set_quiet_while_busy(bool quiet) { this->quiet_while_busy_ = quiet; }
 #ifdef USE_JURA_F90_WEB_PAGE
   void set_web_page(web_server_base::WebServerBase *base, const uint8_t *data, size_t size) {
@@ -179,6 +180,7 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   bool busy_{false};       // off, heating up or rinsing; only meaningful with quiet_while_busy_
   bool power_known_{false};
   bool power_on_{false};
+  bool counters_read_while_off_{false};  // the one counter read for this off period is done
   uint16_t rr30_{0};       // last RR:30: 8000 heating, 9000 rinse prompt, B000 / 3000 rinsing
 #ifdef USE_JURA_F90_WEB_PAGE
   web_server_base::WebServerBase *web_server_base_{nullptr};

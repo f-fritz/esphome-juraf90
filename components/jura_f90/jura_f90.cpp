@@ -693,18 +693,29 @@ void JuraF90::update_busy_() {
   if (!this->quiet_while_busy_ || !this->power_known_)
     return;
   const bool busy = !this->power_on_ || this->rr30_ != 0;
-  if (busy == this->busy_)
-    return;
-  this->busy_ = busy;
-  if (busy) {
-    // Drop status and counter reads that are already queued.
-    this->poll_queue_.clear();
-    ESP_LOGI(TAG, "Machine %s (RR:30 %04X): polling only RR:1A and RR:30", this->power_on_ ? "busy" : "off",
-             this->rr30_);
-  } else {
-    ESP_LOGI(TAG, "Machine idle: polling everything again");
-    this->poll_status_();
-    this->poll_counters_();
+  if (busy != this->busy_) {
+    this->busy_ = busy;
+    if (busy) {
+      // Drop status and counter reads that are already queued.
+      this->poll_queue_.clear();
+      ESP_LOGI(TAG, "Machine %s (RR:30 %04X): polling only RR:1A and RR:30", this->power_on_ ? "busy" : "off",
+               this->rr30_);
+    } else {
+      ESP_LOGI(TAG, "Machine idle: polling everything again");
+      this->poll_status_();
+      this->poll_counters_();
+    }
+  }
+
+  // The counters can't change while the machine is off, so read them once each time it
+  // is found off: after the ESP boots (it is powered by the machine, so that is the
+  // only read until the machine is switched on) and after it was switched off, to
+  // catch the last brews and the power-off rinse.
+  if (this->power_on_) {
+    this->counters_read_while_off_ = false;
+  } else if (this->rr30_ == 0 && !this->counters_read_while_off_ && this->needs_counters_()) {
+    this->counters_read_while_off_ = true;
+    this->queue_poll_(COUNTERS_COMMAND);
   }
 }
 

@@ -60,7 +60,8 @@ jura_f90:
   scroll_interval: 500ms         # text longer than 16 characters scrolls at this speed
   # While the machine is off, heating up or rinsing, read only RR:1A and RR:30. An
   # experiment: the brew group sometimes does not initialise after power-on, perhaps
-  # because of polling. Other sensors do not update in that time.
+  # because of polling. Other sensors do not update in that time; the counters are
+  # still read once while the machine is off (after the ESP boots, after switching off).
   quiet_while_busy: true
   last_response:
     name: "Last response"

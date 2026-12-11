@@ -78,7 +78,9 @@ and fill in your own values. That file is git-ignored.
 - **quiet_while_busy** (*optional*, default `false`): experimental. While the machine is
   off, heating up or rinsing (`RR:30` not `0000`), read only `RR:1A` and `RR:30`, and
   resume full polling once it is idle. For testing whether polling disturbs the brew
-  group at start-up; other sensors do not update during that time.
+  group at start-up; other sensors do not update during that time. The counters, which
+  can't change while the machine is off, are still read once each time it is found
+  off, e.g. right after the ESP boots and after the machine was switched off.
 - **scroll_interval** (*optional*, default `500ms`): time between two steps of scrolling
   text. Can be changed at runtime with `id(jura).set_scroll_interval(ms)`. One display
   update takes roughly 0.45 s on the wire, so faster settings skip steps; the debug log
