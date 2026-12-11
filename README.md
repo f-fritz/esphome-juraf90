@@ -192,15 +192,32 @@ notes, all into the ESPHome log. The same is available from lambdas:
 [example/webpage.yaml](example/webpage.yaml) are ESPHome packages. You don't have to
 copy their blocks into your config by hand: ESPHome merges a package into the config,
 and its `switch:`, `button:`, `text:` and other lists are added to the ones you already
-have. Load them from GitHub, with the same version as `external_components`:
+have. Load them from GitHub, with the same `ref` as `external_components`:
 
 ```yaml
+external_components:
+  - source: github://f-fritz/esphome-juraf90@main
+    components: [jura_f90]
+    refresh: 0s
+
 packages:
-  discovery: github://f-fritz/esphome-juraf90/example/discovery.yaml@main
-  webpage: github://f-fritz/esphome-juraf90/example/webpage.yaml@main
+  discovery:
+    url: https://github.com/f-fritz/esphome-juraf90
+    files: [example/discovery.yaml]
+    ref: main
+    refresh: 0s
+  webpage:
+    url: https://github.com/f-fritz/esphome-juraf90
+    files: [example/webpage.yaml]
+    ref: main
+    refresh: 0s
 ```
 
-They expect the component to have `id: jura`. Remove a line to leave that part out.
+If the component and the packages come from different versions, ESPHome rejects options
+the older one doesn't know (e.g. `[web_page] is an invalid option for [jura_f90]`).
+ESPHome keeps downloaded copies for a day by default; `refresh: 0s` fetches them on
+every build, so changes on `main` arrive straight away. The packages expect the
+component to have `id: jura`. Remove an entry to leave that part out.
 
 ### Command order
 
