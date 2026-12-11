@@ -42,7 +42,7 @@ If nothing comes back, swap TX and RX.
 
 ```yaml
 external_components:
-  - source: github://f-fritz/esphome-juraf90@v0.1.1  # or @main for the latest
+  - source: github://f-fritz/esphome-juraf90@v0.2.0  # or @main for the latest
     components: [jura_f90]
 
 uart:
@@ -196,28 +196,28 @@ have. Load them from GitHub, with the same `ref` as `external_components`:
 
 ```yaml
 external_components:
-  - source: github://f-fritz/esphome-juraf90@main
+  - source: github://f-fritz/esphome-juraf90@v0.2.0
     components: [jura_f90]
-    refresh: 0s
 
 packages:
   discovery:
     url: https://github.com/f-fritz/esphome-juraf90
     files: [example/discovery.yaml]
-    ref: main
-    refresh: 0s
+    ref: v0.2.0
   webpage:
     url: https://github.com/f-fritz/esphome-juraf90
     files: [example/webpage.yaml]
-    ref: main
-    refresh: 0s
+    ref: v0.2.0
 ```
 
 If the component and the packages come from different versions, ESPHome rejects options
 the older one doesn't know (e.g. `[web_page] is an invalid option for [jura_f90]`).
-ESPHome keeps downloaded copies for a day by default; `refresh: 0s` fetches them on
-every build, so changes on `main` arrive straight away. The packages expect the
-component to have `id: jura`. Remove an entry to leave that part out.
+The packages expect the component to have `id: jura`. Remove an entry to leave that
+part out.
+
+To follow the latest changes instead, use `@main` and `ref: main`, and add
+`refresh: 0s` to all three: ESPHome keeps downloaded copies for a day by default, and
+this makes it fetch them on every build.
 
 ### Command order
 
