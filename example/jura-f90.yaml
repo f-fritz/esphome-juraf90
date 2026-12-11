@@ -63,6 +63,9 @@ jura_f90:
   # because of polling. Other sensors do not update in that time; the counters are
   # still read once while the machine is off (after the ESP boots, after switching off).
   quiet_while_busy: true
+  # Selected once per power-on, when the machine is ready and shows no selection.
+  # default_cup_size: large    # small / medium / large
+  # default_strength: strong   # mild / normal / strong
   last_response:
     name: "Last response"
 

@@ -90,6 +90,10 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   /// RR:30, to find out whether polling disturbs the brew group's start-up. The counters
   /// are still read once each time the machine is found off (e.g. after the ESP boots).
   void set_quiet_while_busy(bool quiet) { this->quiet_while_busy_ = quiet; }
+  /// Button pressed once per power-on when the machine is ready and shows no cup size /
+  /// strength, e.g. "FA:0D" (large) and "FA:12" (strong). Empty: no default.
+  void set_default_cup_size_command(const std::string &command) { this->default_size_command_ = command; }
+  void set_default_strength_command(const std::string &command) { this->default_strength_command_ = command; }
 #ifdef USE_JURA_F90_WEB_PAGE
   void set_web_page(web_server_base::WebServerBase *base, const uint8_t *data, size_t size) {
     this->web_server_base_ = base;
@@ -150,6 +154,10 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   bool needs_counters_() const;
   bool quiet_now_() const { return this->quiet_while_busy_ && this->busy_; }
   void update_busy_();
+  bool has_default_selection_() const {
+    return !this->default_size_command_.empty() || !this->default_strength_command_.empty();
+  }
+  void apply_default_selection_(uint16_t rr74);
 
   void start_next_command_(Source source);
   void send_next_char_();
@@ -181,6 +189,10 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   bool power_known_{false};
   bool power_on_{false};
   bool counters_read_while_off_{false};  // the one counter read for this off period is done
+  bool heated_{false};                   // RR:04 bit 10
+  std::string default_size_command_;
+  std::string default_strength_command_;
+  bool default_applied_{false};          // done for this power-on
   uint16_t rr30_{0};       // last RR:30: 8000 heating, 9000 rinse prompt, B000 / 3000 rinsing
 #ifdef USE_JURA_F90_WEB_PAGE
   web_server_base::WebServerBase *web_server_base_{nullptr};

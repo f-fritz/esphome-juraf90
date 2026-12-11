@@ -75,6 +75,10 @@ and fill in your own values. That file is git-ignored.
 
 - **update_interval** (*optional*, default `10s`): how often the status registers are polled.
 - **counters_update_interval** (*optional*, default `60s`): how often `RT:00` is read.
+- **default_cup_size** / **default_strength** (*optional*): `small` / `medium` / `large`
+  and `mild` / `normal` / `strong`. Once per power-on, when the machine is heated up,
+  not rinsing and shows no cup size or strength, the ESP presses that button. A
+  selection already made is left alone.
 - **quiet_while_busy** (*optional*, default `false`): experimental. While the machine is
   off, heating up or rinsing (`RR:30` not `0000`), read only `RR:1A` and `RR:30`, and
   resume full polling once it is idle. For testing whether polling disturbs the brew

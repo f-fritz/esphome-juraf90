@@ -28,6 +28,12 @@ CONF_GROUNDS_CONTAINER_CAPACITY = "grounds_container_capacity"
 CONF_COUNTERS_UPDATE_INTERVAL = "counters_update_interval"
 CONF_SCROLL_INTERVAL = "scroll_interval"
 CONF_QUIET_WHILE_BUSY = "quiet_while_busy"
+CONF_DEFAULT_CUP_SIZE = "default_cup_size"
+CONF_DEFAULT_STRENGTH = "default_strength"
+
+# Buttons pressed for a default selection (see docs/protocol.md).
+CUP_SIZE_BUTTONS = {"small": "FA:0F", "medium": "FA:0E", "large": "FA:0D"}
+STRENGTH_BUTTONS = {"mild": "FA:10", "normal": "FA:11", "strong": "FA:12"}
 CONF_WEB_PAGE = "web_page"
 CONF_WEB_PAGE_DATA_ID = "web_page_data_id"
 CONF_WEB_SERVER_BASE_ID = web_server_base.CONF_WEB_SERVER_BASE_ID
@@ -86,6 +92,8 @@ CONFIG_SCHEMA = (
                 CONF_COUNTERS_UPDATE_INTERVAL, default="60s"
             ): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_QUIET_WHILE_BUSY, default=False): cv.boolean,
+            cv.Optional(CONF_DEFAULT_CUP_SIZE): cv.one_of(*CUP_SIZE_BUTTONS, lower=True),
+            cv.Optional(CONF_DEFAULT_STRENGTH): cv.one_of(*STRENGTH_BUTTONS, lower=True),
             cv.Optional(CONF_SCROLL_INTERVAL, default="500ms"): cv.All(
                 cv.positive_time_period_milliseconds,
                 cv.Range(min=cv.TimePeriod(milliseconds=50)),
@@ -156,6 +164,10 @@ async def to_code(config):
     cg.add(var.set_grounds_container_capacity(config[CONF_GROUNDS_CONTAINER_CAPACITY]))
     cg.add(var.set_scroll_interval(config[CONF_SCROLL_INTERVAL]))
     cg.add(var.set_quiet_while_busy(config[CONF_QUIET_WHILE_BUSY]))
+    if CONF_DEFAULT_CUP_SIZE in config:
+        cg.add(var.set_default_cup_size_command(CUP_SIZE_BUTTONS[config[CONF_DEFAULT_CUP_SIZE]]))
+    if CONF_DEFAULT_STRENGTH in config:
+        cg.add(var.set_default_strength_command(STRENGTH_BUTTONS[config[CONF_DEFAULT_STRENGTH]]))
 
     if config[CONF_WEB_PAGE]:
         page = _build_web_page()

@@ -35,6 +35,7 @@ static const char *const COUNTERS_COMMAND = "RT:00";
 static const char *const CUP_SETTINGS_COMMAND = "RR:74";
 static const char *const POWER_COMMAND = "RR:1A";  // bit 4: on
 static const char *const BUSY_COMMAND = "RR:30";   // 0000 when idle
+static const char *const READY_COMMAND = "RR:04";  // bit 10: heated up
 
 // Position of each RT:00 field, in hex characters of the reply (after "rt:").
 struct CounterField {
@@ -164,6 +165,9 @@ void JuraF90::dump_config() {
   LOG_UPDATE_INTERVAL(this);
   ESP_LOGCONFIG(TAG, "  Counters update interval: %ums", (unsigned) this->counters_interval_ms_);
   ESP_LOGCONFIG(TAG, "  Quiet while busy: %s", YESNO(this->quiet_while_busy_));
+  if (!this->default_size_command_.empty() || !this->default_strength_command_.empty())
+    ESP_LOGCONFIG(TAG, "  Default selection: %s %s", this->default_size_command_.c_str(),
+                  this->default_strength_command_.c_str());
   for (uint8_t i = 0; i < COUNTER_COUNT; i++) {
     if (this->counter_sensors_[i] != nullptr)
       ESP_LOGCONFIG(TAG, "  Counter: %s", COUNTER_FIELDS[i].name);
@@ -216,8 +220,14 @@ void JuraF90::poll_status_() {
     if (this->flag_sensors_[i] != nullptr)
       this->queue_poll_(FLAG_DEFS[i].command);
   }
-  if (this->cup_size_sensor_ != nullptr || this->strength_sensor_ != nullptr)
+  if (this->cup_size_sensor_ != nullptr || this->strength_sensor_ != nullptr || this->has_default_selection_())
     this->queue_poll_(CUP_SETTINGS_COMMAND);
+  if (this->has_default_selection_()) {
+    // The default is only applied when the machine is on, heated up and not rinsing.
+    this->queue_poll_(POWER_COMMAND);
+    this->queue_poll_(BUSY_COMMAND);
+    this->queue_poll_(READY_COMMAND);
+  }
 }
 
 // Several sensors share one register, and a silent machine must not pile up polls.
@@ -673,6 +683,12 @@ void JuraF90::parse_register_(const std::string &command, const std::string &res
   } else if (command == BUSY_COMMAND) {
     this->rr30_ = value;
     this->update_busy_();
+  } else if (command == READY_COMMAND) {
+    this->heated_ = (value >> 10) & 1;
+  }
+  if (!this->power_on_) {
+    this->default_applied_ = false;  // apply it again after the next power-on
+    this->heated_ = false;           // and only once RR:04 says so again
   }
 
   // RR:74 one-hot encodes the selection that START will brew.
@@ -686,6 +702,30 @@ void JuraF90::parse_register_(const std::string &command, const std::string &res
           (value & (1 << 5)) ? "Mild" : (value & (1 << 6)) ? "Normal" : (value & (1 << 7)) ? "Strong" : "";
       this->strength_sensor_->publish_state(strength);
     }
+    // Background polls only: a register dump must not press buttons.
+    if (this->current_source_ == Source::SRC_POLL)
+      this->apply_default_selection_(value);
+  }
+}
+
+// Once per power-on: when the machine is ready and nothing is selected, press the
+// default cup size and strength. Once only, so a button that does not take effect is not
+// pressed again and again, and a selection made on the machine later is left alone.
+void JuraF90::apply_default_selection_(uint16_t rr74) {
+  if (!this->has_default_selection_() || this->default_applied_)
+    return;
+  if (!this->power_known_ || !this->power_on_ || !this->heated_ || this->rr30_ != 0)
+    return;
+  this->default_applied_ = true;
+  const bool size_set = rr74 & 0b00001110;      // bits 1-3: large, medium, small
+  const bool strength_set = rr74 & 0b11100000;  // bits 5-7: mild, normal, strong
+  if (!size_set && !this->default_size_command_.empty()) {
+    ESP_LOGI(TAG, "No cup size selected: pressing the default (%s)", this->default_size_command_.c_str());
+    this->send_command(this->default_size_command_);
+  }
+  if (!strength_set && !this->default_strength_command_.empty()) {
+    ESP_LOGI(TAG, "No strength selected: pressing the default (%s)", this->default_strength_command_.c_str());
+    this->send_command(this->default_strength_command_);
   }
 }
 
