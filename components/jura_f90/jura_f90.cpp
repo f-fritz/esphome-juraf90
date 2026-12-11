@@ -133,9 +133,12 @@ bool WebPageHandler::canHandle(AsyncWebServerRequest *request) const {
     return false;
 #ifdef USE_ESP32
   char url_buf[AsyncWebServerRequest::URL_BUF_SIZE];
-  return request->url_to(url_buf) == "/";
+  const auto url = request->url_to(url_buf);
+  return url == "/" || url == "/simple";
 #else
-  return request->url() == ESPHOME_F("/");
+  // "/simple" is the same page; it shows a reduced view (see jura-f90.js).
+  const auto &url = request->url();
+  return url == ESPHOME_F("/") || url == ESPHOME_F("/simple");
 #endif
 }
 

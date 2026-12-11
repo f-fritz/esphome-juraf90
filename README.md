@@ -151,6 +151,14 @@ config, which are listed at the top of
 [components/jura_f90/web/jura-f90.js](components/jura_f90/web/jura-f90.js). One or two
 open pages at a time are fine; each costs the ESP8266 a few KB of RAM.
 
+`/simple` shows the same page in a reduced form for everyday use: no hot water, steam
+or display text, and instead of the full statistics only the coffee counters (total,
+single, double, powder, small, medium, large), each for today and in total. "Today" is
+counted by the browser itself (in its local storage), so the ESP needs no clock. It
+counts from the values the browser saw last before today, so on a browser that is
+rarely open, coffees made since its last visit count towards the day it is opened
+again. `/simple` is a simpler view, not access control: anyone on it can still open `/`.
+
 ### Home Assistant blueprints
 
 Two automation blueprints in [blueprints/](blueprints/automation/jura_f90/). Import them

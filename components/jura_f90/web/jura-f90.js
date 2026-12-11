@@ -3,6 +3,10 @@
 // It reads entity states from ESPHome's /events stream and sends commands with
 // POST /{domain}/{entity name}/{action}. The entity names below are the ones in
 // example/jura-f90.yaml; if you rename entities there, rename them here too.
+//
+// The same page is served at /simple, where it shows a reduced view for everyday use:
+// no hot water, steam or display text, and only coffee counters, with today's numbers.
+// This is a simpler view, not access control: /simple users can still open /.
 
 const N = {
   power: 'Power', // switch
@@ -50,6 +54,8 @@ const icon = (n) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
 const cupIcon = icon('cup');
 
+const SIMPLE = location.pathname === '/simple';
+
 // ---------------------------------------------------------------- state
 const states = {}; // "domain/name" -> {value, state}
 const get = (domain, name) => states[`${domain}/${name}`];
@@ -91,10 +97,20 @@ const STRENGTHS = [['Mild', 'Mild', 1], ['Normal', 'Normal', 2], ['Strong', 'Sta
 const ACTIONS = [
   ['One cup', 'Eine Tasse', 'cup'],
   ['Two cups', 'Zwei Tassen', 'cup'],
-  ['Hot water', 'Heißwasser', 'water'],
-  ['Preheat steamer', 'Dampf', 'steam'],
+  ['Hot water', 'Heißwasser', 'water', 'full'],
+  ['Preheat steamer', 'Dampf', 'steam', 'full'],
   ['Powder coffee', 'Pulverkaffee', 'spoon'],
   ['Rinse', 'Spülen', 'rinse'],
+].filter(([, , , only]) => !(SIMPLE && only === 'full'));
+// Coffee counters on the simple page, each shown for today and in total.
+const COFFEES = [
+  ['total', 'Kaffees'],
+  [N.single, 'Einzeln'],
+  [N.double, 'Doppelt'],
+  [N.powder, 'Pulver'],
+  [N.small, 'Klein'],
+  [N.medium, 'Mittel'],
+  [N.large, 'Groß'],
 ];
 const STATUS = [
   ['heated', 'heat', 'Temperatur'],
@@ -105,6 +121,7 @@ const STATUS = [
 ];
 
 function build() {
+  document.body.classList.toggle('simple', SIMPLE);
   const seg = (key, options) =>
     `<div class="seg" data-seg="${key}">${options
       .map(
@@ -165,17 +182,26 @@ function build() {
         </div>
       </section>
 
-      <section class="card">
+      ${SIMPLE ? '' : `<section class="card">
         <h2>Text auf dem Display</h2>
         <form class="display" data-display>
           <input name="text" maxlength="64" placeholder="Guten Morgen!" autocomplete="off">
           <button class="btn primary">${icon('text')}Anzeigen</button>
           <button class="btn" type="button" data-press="Clear display">Zurücksetzen</button>
         </form>
-      </section>
+      </section>`}
     </div>
 
-    <section class="card wide">
+    ${SIMPLE ? `<section class="card wide">
+      <h2>Kaffees</h2>
+      <div class="stats coffees">${COFFEES.map(
+        ([key, label]) =>
+          `<div class="stat${key === 'total' ? ' total' : ''}"><b data-today="${key}">–</b><span>${label} heute</span>
+            <small>gesamt <span data-num="${key}">–</span></small></div>`,
+      ).join('')}</div>
+      <p class="hint">„Heute“ zählt dieser Browser selbst. Was seit dem letzten Öffnen der Seite
+        bezogen wurde, zählt zu dem Tag, an dem die Seite wieder geöffnet wird.</p>
+    </section>` : `<section class="card wide">
       <h2>Statistik</h2>
       <div class="stats">
         <div class="stat"><b data-num="total">–</b><span>Kaffees gesamt</span></div>
@@ -186,7 +212,7 @@ function build() {
       </div>
       <div class="split" data-split="sizes"></div>
       <div class="split" data-split="kinds"></div>
-    </section>
+    </section>`}
   </main>
 </div>
 <div class="offline"><div>${icon('wifi')}<br>Keine Verbindung zur Maschine …</div></div>
@@ -205,7 +231,7 @@ function build() {
   document.querySelector('[data-power]').addEventListener('click', (e) =>
     send('switch', N.power, on(N.powerState) ? 'turn_off' : 'turn_on', null, e.currentTarget),
   );
-  document.querySelector('[data-display]').addEventListener('submit', (e) => {
+  document.querySelector('[data-display]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = e.currentTarget.text;
     if (input.value.trim()) send('text', N.displayText, 'set', { value: input.value.trim() }, input);
@@ -229,6 +255,39 @@ function split(key, title, parts) {
     <div class="legend">${parts
       .map(([label, v], i) => `<span><i class="c${i}"></i>${label} ${fmt(v)} · ${Math.round(pct(v))} %</span>`)
       .join('')}</div>`;
+}
+
+// Total coffees: single + double + powder, as the machine counts brews.
+function coffeeCount(key) {
+  if (key !== 'total') return num(key);
+  const parts = [N.single, N.double, N.powder].map(num);
+  return parts.some((v) => v !== null) ? parts.reduce((s, v) => s + (v || 0), 0) : null;
+}
+
+// "Today" without a clock on the ESP: this browser remembers the counters it saw last
+// (localStorage, never sent anywhere). On the first view of a new day, those become the
+// day's starting point, so today = now - last values seen before today.
+const TODAY_KEY = 'jura-f90-today';
+function todayCounts() {
+  const day = new Date().toLocaleDateString('sv'); // YYYY-MM-DD in local time
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(TODAY_KEY)) || {};
+  } catch (e) {}
+  if (saved.day !== day) saved = { day, base: { ...saved.last }, last: { ...saved.last } };
+  const result = {};
+  for (const [key] of COFFEES) {
+    const v = coffeeCount(key);
+    if (v === null) continue;
+    // A counter can't go down; if it did (another machine, a reset), start over.
+    if (!(key in saved.base) || v < saved.base[key]) saved.base[key] = v;
+    saved.last[key] = v;
+    result[key] = v - saved.base[key];
+  }
+  try {
+    localStorage.setItem(TODAY_KEY, JSON.stringify(saved));
+  } catch (e) {}
+  return result;
 }
 
 function render() {
@@ -300,15 +359,15 @@ function render() {
 
   // Statistics
   document.querySelectorAll('[data-num]').forEach((el) => {
-    const key = el.dataset.num;
-    const v =
-      key === 'total'
-        ? [N.single, N.double, N.powder].some((n) => num(n) !== null)
-          ? (num(N.single) || 0) + (num(N.double) || 0) + (num(N.powder) || 0)
-          : null
-        : num(key);
-    el.textContent = fmt(v);
+    el.textContent = fmt(coffeeCount(el.dataset.num));
   });
+  if (SIMPLE) {
+    const today = todayCounts();
+    document.querySelectorAll('[data-today]').forEach((el) => {
+      el.textContent = fmt(today[el.dataset.today] ?? null);
+    });
+    return;
+  }
   split('sizes', 'Tassengrößen', [['Klein', num(N.small)], ['Mittel', num(N.medium)], ['Groß', num(N.large)]]);
   split('kinds', 'Bezüge', [['Einzeln', num(N.single)], ['Doppelt', num(N.double)], ['Pulver', num(N.powder)]]);
 }

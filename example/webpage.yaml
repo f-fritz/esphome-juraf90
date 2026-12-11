@@ -1,6 +1,7 @@
 # A web page for the machine, served by the ESP itself: open http://jura-f90.local/
 # (or the device's IP) on a tablet or computer in the same network. No internet or
 # Home Assistant needed. The page is part of the component (components/jura_f90/web).
+# http://jura-f90.local/simple is a reduced version for everyday use.
 #
 # Each open page keeps a connection to the ESP, which costs a few KB of RAM; one or
 # two at a time are fine on an ESP8266.

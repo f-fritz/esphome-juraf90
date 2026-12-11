@@ -174,6 +174,13 @@ svg { width: 1.4em; height: 1.4em; flex: none; }
 .stat { background: var(--bg); border-radius: 16px; padding: 16px; }
 .stat b { display: block; font-size: 1.8rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--muted); font-size: .9rem; }
+/* Simple page: four action tiles as 2 × 2; coffee counters, today and in total */
+.simple .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.coffees { margin-bottom: 0; }
+.coffees small { display: block; margin-top: 4px; color: var(--muted); font-size: .8rem; }
+.coffees small span { font-size: inherit; font-variant-numeric: tabular-nums; }
+.coffees .total { background: var(--accent-soft); }
+.hint { color: var(--muted); font-size: .85rem; margin: 18px 0 0; }
 .split { margin-bottom: 18px; }
 .split:last-child { margin-bottom: 0; }
 .split .bars { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--bg); margin: 8px 0; }
