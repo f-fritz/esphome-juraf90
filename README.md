@@ -178,6 +178,22 @@ notes, all into the ESPHome log. The same is available from lambdas:
 `watch()` and `log_note()`. How to use them is described in
 [docs/protocol.md](docs/protocol.md#capturing-data).
 
+### Adding the optional files to your own config
+
+[example/discovery.yaml](example/discovery.yaml) and
+[example/webpage.yaml](example/webpage.yaml) are ESPHome packages. You don't have to
+copy their blocks into your config by hand: ESPHome merges a package into the config,
+and its `switch:`, `button:`, `text:` and other lists are added to the ones you already
+have. Load them from GitHub, with the same version as `external_components`:
+
+```yaml
+packages:
+  discovery: github://f-fritz/esphome-juraf90/example/discovery.yaml@main
+  webpage: github://f-fritz/esphome-juraf90/example/webpage.yaml@main
+```
+
+They expect the component to have `id: jura`. Remove a line to leave that part out.
+
 ### Command order
 
 Commands from `send_command()` run first, then display updates, then register dumps,
