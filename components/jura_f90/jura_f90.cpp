@@ -33,6 +33,8 @@ static const uint32_t SCROLL_HOLD_MS = 1500;
 
 static const char *const COUNTERS_COMMAND = "RT:00";
 static const char *const CUP_SETTINGS_COMMAND = "RR:74";
+static const char *const POWER_COMMAND = "RR:1A";  // bit 4: on
+static const char *const BUSY_COMMAND = "RR:30";   // 0000 when idle
 
 // Position of each RT:00 field, in hex characters of the reply (after "rt:").
 struct CounterField {
@@ -70,6 +72,11 @@ static const FlagDef FLAG_DEFS[FLAG_COUNT] = {
     {"Requires rinse later", "RR:04", false, 7},
     {"Rinsing", "RR:30", false, 13},
     {"Lamps", "RR:66", false, 0},
+    // Unconfirmed guesses for "brew group not initialised": both bits were set after
+    // a boot where the first brew only re-initialised the group, and cleared after a
+    // rinse fixed it. See the brew group section in docs/protocol.md.
+    {"Brew group guess (RR:1C bit 3)", "RR:1C", false, 3},
+    {"Brew group guess (RR:5A bit 8)", "RR:5A", false, 8},
 };
 
 // Each payload byte travels as four UART bytes. Every UART byte is 0xFF with
@@ -159,6 +166,7 @@ void JuraF90::dump_config() {
   ESP_LOGCONFIG(TAG, "Jura F90:");
   LOG_UPDATE_INTERVAL(this);
   ESP_LOGCONFIG(TAG, "  Counters update interval: %ums", (unsigned) this->counters_interval_ms_);
+  ESP_LOGCONFIG(TAG, "  Quiet while busy: %s", YESNO(this->quiet_while_busy_));
   for (uint8_t i = 0; i < COUNTER_COUNT; i++) {
     if (this->counter_sensors_[i] != nullptr)
       ESP_LOGCONFIG(TAG, "  Counter: %s", COUNTER_FIELDS[i].name);
@@ -195,11 +203,18 @@ void JuraF90::update() {
 }
 
 void JuraF90::poll_counters_() {
-  if (this->needs_counters_())
+  if (this->needs_counters_() && !this->quiet_now_())
     this->queue_poll_(COUNTERS_COMMAND);
 }
 
 void JuraF90::poll_status_() {
+  if (this->quiet_while_busy_) {
+    // These two tell when the machine is busy, so they are read even when quiet.
+    this->queue_poll_(POWER_COMMAND);
+    this->queue_poll_(BUSY_COMMAND);
+    if (this->busy_)
+      return;
+  }
   for (uint8_t i = 0; i < FLAG_COUNT; i++) {
     if (this->flag_sensors_[i] != nullptr)
       this->queue_poll_(FLAG_DEFS[i].command);
@@ -654,6 +669,15 @@ void JuraF90::parse_register_(const std::string &command, const std::string &res
     sens->publish_state(def.equals ? value == def.value : ((value >> def.value) & 1) != 0);
   }
 
+  if (command == POWER_COMMAND) {
+    this->power_known_ = true;
+    this->power_on_ = (value >> 4) & 1;
+    this->update_busy_();
+  } else if (command == BUSY_COMMAND) {
+    this->rr30_ = value;
+    this->update_busy_();
+  }
+
   // RR:74 one-hot encodes the selection that START will brew.
   if (command == CUP_SETTINGS_COMMAND) {
     if (this->cup_size_sensor_ != nullptr) {
@@ -665,6 +689,25 @@ void JuraF90::parse_register_(const std::string &command, const std::string &res
           (value & (1 << 5)) ? "Mild" : (value & (1 << 6)) ? "Normal" : (value & (1 << 7)) ? "Strong" : "";
       this->strength_sensor_->publish_state(strength);
     }
+  }
+}
+
+void JuraF90::update_busy_() {
+  if (!this->quiet_while_busy_ || !this->power_known_)
+    return;
+  const bool busy = !this->power_on_ || this->rr30_ != 0;
+  if (busy == this->busy_)
+    return;
+  this->busy_ = busy;
+  if (busy) {
+    // Drop status and counter reads that are already queued.
+    this->poll_queue_.clear();
+    ESP_LOGI(TAG, "Machine %s (RR:30 %04X): polling only RR:1A and RR:30", this->power_on_ ? "busy" : "off",
+             this->rr30_);
+  } else {
+    ESP_LOGI(TAG, "Machine idle: polling everything again");
+    this->poll_status_();
+    this->poll_counters_();
   }
 }
 

@@ -75,6 +75,10 @@ and fill in your own values. That file is git-ignored.
 
 - **update_interval** (*optional*, default `10s`): how often the status registers are polled.
 - **counters_update_interval** (*optional*, default `60s`): how often `RT:00` is read.
+- **quiet_while_busy** (*optional*, default `false`): experimental. While the machine is
+  off, heating up or rinsing (`RR:30` not `0000`), read only `RR:1A` and `RR:30`, and
+  resume full polling once it is idle. For testing whether polling disturbs the brew
+  group at start-up; other sensors do not update during that time.
 - **scroll_interval** (*optional*, default `500ms`): time between two steps of scrolling
   text. Can be changed at runtime with `id(jura).set_scroll_interval(ms)`. One display
   update takes roughly 0.45 s on the wire, so faster settings skip steps; the debug log
@@ -88,6 +92,8 @@ Status (*optional*, binary sensors): **power**, **heated_up**, **requires_rinse_
 (the machine asks for a rinse now, e.g. after heating up), **requires_rinse_later** (it
 has been used and will rinse when switched off), **rinsing**, **water_low**,
 **refill_beans**, **tray_missing**, **lamps**.
+**brew_group_guess_1c** and **brew_group_guess_5a** are experimental: two unconfirmed
+candidates for "brew group not initialised" (see [docs/protocol.md](docs/protocol.md)).
 
 Selection (*optional*, text sensors): **cup_size** (`Small` / `Medium` / `Large`) and
 **strength** (`Mild` / `Normal` / `Strong`).

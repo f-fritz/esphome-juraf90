@@ -10,6 +10,16 @@
 # each register that changed and which bits flipped:
 #   RR:0E  0000 -> 0400  bits 10+
 
+# Candidates for "brew group not initialised" (the first brew after power-on only
+# re-initialises the group). ON should mean "not initialised". Unconfirmed: compare
+# them with what the machine does and report which one matches. Polled with the
+# other status registers, so they stop while "Pause polling" is on.
+jura_f90:
+  brew_group_guess_1c:
+    name: "Brew group not initialised (guess RR:1C)"
+  brew_group_guess_5a:
+    name: "Brew group not initialised (guess RR:5A)"
+
 switch:
   # Stops the background status and counter reads, so they don't mix into the log.
   - platform: template

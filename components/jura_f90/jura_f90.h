@@ -45,6 +45,8 @@ enum Flag : uint8_t {
   FLAG_REQUIRES_RINSE_LATER,
   FLAG_RINSING,
   FLAG_LAMPS,
+  FLAG_BREW_GROUP_GUESS_1C,
+  FLAG_BREW_GROUP_GUESS_5A,
   FLAG_COUNT,
 };
 
@@ -87,6 +89,9 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   void set_strength_sensor(text_sensor::TextSensor *sens) { this->strength_sensor_ = sens; }
   void set_last_response_sensor(text_sensor::TextSensor *sens) { this->last_response_sensor_ = sens; }
   void set_counters_update_interval(uint32_t ms) { this->counters_interval_ms_ = ms; }
+  /// While the machine is off, heating up or rinsing (RR:30 != 0000), poll only RR:1A and
+  /// RR:30, to find out whether polling disturbs the brew group's start-up.
+  void set_quiet_while_busy(bool quiet) { this->quiet_while_busy_ = quiet; }
 #ifdef USE_JURA_F90_WEB_PAGE
   void set_web_page(web_server_base::WebServerBase *base, const uint8_t *data, size_t size) {
     this->web_server_base_ = base;
@@ -145,6 +150,8 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   void poll_status_();
   void queue_poll_(const std::string &command);
   bool needs_counters_() const;
+  bool quiet_now_() const { return this->quiet_while_busy_ && this->busy_; }
+  void update_busy_();
 
   void start_next_command_(Source source);
   void send_next_char_();
@@ -171,6 +178,11 @@ class JuraF90 : public PollingComponent, public uart::UARTDevice {
   text_sensor::TextSensor *last_response_sensor_{nullptr};
   uint32_t counters_interval_ms_{60000};
   bool counters_polled_{false};
+  bool quiet_while_busy_{false};
+  bool busy_{false};       // off, heating up or rinsing; only meaningful with quiet_while_busy_
+  bool power_known_{false};
+  bool power_on_{false};
+  uint16_t rr30_{0};       // last RR:30: 8000 heating, 9000 rinse prompt, B000 / 3000 rinsing
 #ifdef USE_JURA_F90_WEB_PAGE
   web_server_base::WebServerBase *web_server_base_{nullptr};
   WebPageHandler *web_page_{nullptr};

@@ -173,6 +173,26 @@ the whole word. `RR:30` has only been seen as `0000` (idle), `8000` (cold / heat
 including at power-off). `RR:74` is the selection the machine will brew when START is
 pressed.
 
+#### Brew group not initialised (open)
+
+Sometimes, after power-on and the rinse, the first brew only re-initialises the brew
+group: the counters go up, but no coffee comes out, and it can take one or two more
+tries. It may happen only while the ESP is connected and polling, but that is not
+confirmed. One capture went from that state, through a rinse that fixed it, to a
+normal coffee. These two bits went from set to cleared with the rinse and stayed
+cleared through the coffee:
+
+| Register | Bit | Bad boot | After rinse / coffee |
+|----------|-----|----------|----------------------|
+| `RR:1C`  | 3   | `0009`   | `0001`               |
+| `RR:5A`  | 8   | `0300`   | `0200`               |
+
+The rinse also changed many measurement-like registers, so this is a guess. A later
+dump of a correctly initialised machine (after several rinses) read `RR:1C = 0009`
+and `RR:5A = 0100`, so both bits were set there too, which speaks against both. The
+`brew_group_guess_1c` and `brew_group_guess_5a` binary sensors expose both bits, so
+they can be compared with what the machine actually does.
+
 Not found yet: a clean "ready" bit (it looks like a combination of other states) and
 the current brewing step.
 

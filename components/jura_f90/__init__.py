@@ -28,6 +28,7 @@ CONF_GROUNDS_CONTAINER_PERCENT = "grounds_container_percent"
 CONF_GROUNDS_CONTAINER_CAPACITY = "grounds_container_capacity"
 CONF_COUNTERS_UPDATE_INTERVAL = "counters_update_interval"
 CONF_SCROLL_INTERVAL = "scroll_interval"
+CONF_QUIET_WHILE_BUSY = "quiet_while_busy"
 CONF_WEB_PAGE = "web_page"
 CONF_WEB_PAGE_DATA_ID = "web_page_data_id"
 CONF_WEB_SERVER_BASE_ID = web_server_base.CONF_WEB_SERVER_BASE_ID
@@ -77,6 +78,13 @@ BINARY_SENSORS = {
     "requires_rinse_later": binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_PROBLEM),
     "rinsing": binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_RUNNING),
     "lamps": binary_sensor.binary_sensor_schema(icon="mdi:lightbulb-outline"),
+    # Experimental: candidates for "brew group not initialised", not confirmed yet.
+    "brew_group_guess_1c": binary_sensor.binary_sensor_schema(
+        icon="mdi:help-rhombus-outline", entity_category=ENTITY_CATEGORY_DIAGNOSTIC
+    ),
+    "brew_group_guess_5a": binary_sensor.binary_sensor_schema(
+        icon="mdi:help-rhombus-outline", entity_category=ENTITY_CATEGORY_DIAGNOSTIC
+    ),
 }
 
 CONFIG_SCHEMA = (
@@ -86,6 +94,7 @@ CONFIG_SCHEMA = (
             cv.Optional(
                 CONF_COUNTERS_UPDATE_INTERVAL, default="60s"
             ): cv.positive_time_period_milliseconds,
+            cv.Optional(CONF_QUIET_WHILE_BUSY, default=False): cv.boolean,
             cv.Optional(CONF_SCROLL_INTERVAL, default="500ms"): cv.All(
                 cv.positive_time_period_milliseconds,
                 cv.Range(min=cv.TimePeriod(milliseconds=50)),
@@ -155,6 +164,7 @@ async def to_code(config):
     cg.add(var.set_counters_update_interval(config[CONF_COUNTERS_UPDATE_INTERVAL]))
     cg.add(var.set_grounds_container_capacity(config[CONF_GROUNDS_CONTAINER_CAPACITY]))
     cg.add(var.set_scroll_interval(config[CONF_SCROLL_INTERVAL]))
+    cg.add(var.set_quiet_while_busy(config[CONF_QUIET_WHILE_BUSY]))
 
     if config[CONF_WEB_PAGE]:
         page = _build_web_page()

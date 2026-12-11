@@ -58,6 +58,10 @@ jura_f90:
   update_interval: 10s           # status registers (RR:)
   counters_update_interval: 10s  # counters page (RT:00); also how soon a brew is noticed
   scroll_interval: 500ms         # text longer than 16 characters scrolls at this speed
+  # While the machine is off, heating up or rinsing, read only RR:1A and RR:30. An
+  # experiment: the brew group sometimes does not initialise after power-on, perhaps
+  # because of polling. Other sensors do not update in that time.
+  quiet_while_busy: true
   last_response:
     name: "Last response"
 
